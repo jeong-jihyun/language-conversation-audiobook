@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
-import { health, createJob, jobStatus, fileUrl } from '../api.js'
+import { health, createJob, createRecordedJob, jobStatus, fileUrl } from '../api.js'
+import { listRecs, extOf } from '../recstore.js'
+import Record from './Record.jsx'
 import './check.css'
 
 const KB = (b) => b > 1e6 ? `${(b / 1e6).toFixed(1)}MB` : `${Math.max(1, Math.round(b / 1e3))}KB`
@@ -30,11 +32,15 @@ function Player({ src, name, playing, onToggle }) {
 const LABEL = { 'textbook.pdf': '교재 PDF', 'toc.txt': '목차', 'listing_draft.txt': '상품 설명 초안' }
 
 // 5단계: 서버 연결 + 시험 제작(무음). 녹음·간격 설정은 6~7단계, 폰 보관함은 8단계에서 붙임
-export default function Build({ project, goCheck, onNew }) {
+export default function Build({ project, goCheck, onNew, notify }) {
   const [srv, setSrv] = useState({ state: 'idle', sec: 0 })   // idle | waking | ok | error
   const [job, setJob] = useState(null)                         // { id, status, progress, step, files, error }
   const [err, setErr] = useState('')
   const [playing, setPlaying] = useState(null)   // 재생 중인 MP3 주소
+  const [voice, setVoice] = useState('rec')       // rec: 내 녹음 | silent: 시험용 무음
+  const [recCount, setRecCount] = useState(0)
+  const [recording, setRecording] = useState(false)
+  const [upload, setUpload] = useState(false)
   const alive = useRef(true)
   useEffect(() => () => { alive.current = false }, [])
 
@@ -46,18 +52,33 @@ export default function Build({ project, goCheck, onNew }) {
     finally { clearInterval(tick) }
   }
   useEffect(() => { wake() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  const countRecs = async () => { if (!project) return; const r = await listRecs(project.id); setRecCount(project.sentences.filter(x => r[x.no]).length) }
+  useEffect(() => { countRecs() }, [project?.id, recording])   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!project) return (
     <section className="screen"><h1 className="h1">제작</h1>
       <div className="card empty"><p className="muted">먼저 새 오디오북을 만들어 주세요</p>
         <button className="btn btn-primary btn-block" onClick={onNew}>새 오디오북 만들기</button></div></section>)
 
+  if (recording) return <Record project={project} back={() => setRecording(false)} notify={notify} onCount={setRecCount} />
+
   const passed = ['check_passed', 'building', 'completed', 'failed'].includes(project.status)
+  const total = project.sentences.length
+  const recReady = recCount >= total
 
   const start = async () => {
     setErr('')
     try {
-      const { id } = await createJob({ rows: project.sentences, title: project.title, provider: 'silent', gap_sec: 3 })
+      let id
+      if (voice === 'rec') {
+        const all = await listRecs(project.id)
+        const recs = Object.fromEntries(project.sentences.filter(r => all[r.no]).map(r => [r.no, { blob: all[r.no].blob, ext: extOf(all[r.no].type) }]))
+        setUpload(true); setJob(null)
+        ;({ id } = await createRecordedJob({ rows: project.sentences, title: project.title, gap_sec: 3 }, recs))
+        setUpload(false)
+      } else {
+        ;({ id } = await createJob({ rows: project.sentences, title: project.title, provider: 'silent', gap_sec: 3 }))
+      }
       setJob({ id, status: 'running', progress: 0, step: '준비 중', files: [] })
       while (alive.current) {
         await new Promise(r => setTimeout(r, 1000))
@@ -66,7 +87,10 @@ export default function Build({ project, goCheck, onNew }) {
         setJob({ id, ...s })
         if (s.status !== 'running') break
       }
-    } catch (e) { setErr(e.message); setJob(null) }
+    } catch (e) {
+      setUpload(false); setJob(null)
+      setErr(e.detail?.missing ? `${e.message} (번호: ${e.detail.missing.slice(0, 10).join(', ')}${e.detail.missing.length > 10 ? ' …' : ''})` : e.message)
+    }
   }
 
   const running = job?.status === 'running'
@@ -92,12 +116,23 @@ export default function Build({ project, goCheck, onNew }) {
           <button className="btn btn-primary btn-block" onClick={goCheck}>검수하러 가기</button>
         </div>
       ) : (<>
-        <div className="banner" role="note">
-          <span style={{ color: 'var(--warning)', flex: 'none' }}><Icon name="warn" size={20} /></span>
-          <span><b>지금은 시험용 무음(silent)으로만 만들어요.</b> 판매용이 아니에요. 녹음 연결은 6단계, 간격 설정은 7단계에서 추가돼요.</span>
+        <div className="card">
+          <p className="h2" style={{ fontSize: 15 }}>음성</p>
+          <div className="voice-pick">
+            <button className="choice-pill" aria-pressed={voice === 'rec'} onClick={() => setVoice('rec')}>내 녹음<small className="num">{recCount}/{total} 녹음됨</small></button>
+            <button className="choice-pill" aria-pressed={voice === 'silent'} onClick={() => setVoice('silent')}>시험용 무음<small>소리 없음 · 길이만 확인</small></button>
+          </div>
+          {voice === 'rec' && <>
+            <div className="progress" style={{ marginTop: 12 }}><span style={{ width: `${recCount / Math.max(1, total) * 100}%` }} /></div>
+            <button className="btn btn-secondary btn-block" style={{ marginTop: 10 }} onClick={() => setRecording(true)}>
+              {recReady ? '녹음 다시 듣기·고치기' : recCount ? `이어서 녹음하기 (${total - recCount}개 남음)` : '문장 녹음하러 가기'}</button>
+          </>}
+          {voice === 'silent' && <p className="caption warn-line" style={{ marginBottom: 0 }}>시험용 무음은 소리가 전혀 없어요(판매용 아님). 파일 길이·순서 확인용이에요.</p>}
         </div>
-        <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} onClick={start} disabled={srv.state !== 'ok' || running}>
-          {running ? <><span className="spinner" aria-hidden="true" /> 만드는 중…</> : '시험 제작 시작 (무음)'}
+        <button className="btn btn-primary btn-block" style={{ marginTop: 4 }} onClick={start}
+          disabled={srv.state !== 'ok' || running || upload || (voice === 'rec' && !recReady)}>
+          {upload ? <><span className="spinner" aria-hidden="true" /> 녹음 올리는 중…</> : running ? <><span className="spinner" aria-hidden="true" /> 만드는 중…</>
+            : voice === 'rec' ? (recReady ? '내 녹음으로 제작 시작' : `녹음이 ${total - recCount}개 남았어요`) : '시험 제작 시작 (무음)'}
         </button>
       </>)}
 
@@ -125,7 +160,7 @@ export default function Build({ project, goCheck, onNew }) {
                   <a className="dl" href={fileUrl(job.id, f.name, true)} aria-label={`${LABEL[f.name] || f.name} 받기`}>받기</a>
                 </li>))}
             </ul>
-            {job.files.some(f => f.name.endsWith('.mp3')) && <p className="caption" style={{ marginTop: 8 }}>시험용 무음이라 ▶를 눌러도 소리 없이 시간만 흘러가요. 녹음을 연결하면(6단계) 실제 소리가 나요.</p>}
+            {job.files.some(f => f.name.endsWith('.mp3')) && voice === 'silent' && <p className="caption" style={{ marginTop: 8 }}>시험용 무음이라 ▶를 눌러도 소리 없이 시간만 흘러가요.</p>}
             <p className="caption" style={{ marginTop: 8 }}>서버의 파일은 30분 뒤 자동으로 지워져요. 폰 보관함 저장은 8단계에서 붙여요.</p>
           </>}
         </div>

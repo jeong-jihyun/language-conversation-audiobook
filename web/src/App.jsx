@@ -8,6 +8,7 @@ import Sheet from './screens/Sheet.jsx'
 import Check from './screens/Check.jsx'
 import { SAMPLE_ROWS } from './sample.js'
 import Build from './screens/Build.jsx'
+import { clearProject } from './recstore.js'
 
 /* 탭 정의 (기능정의서/UI 설계서 기준) */
 const TABS = [
@@ -75,6 +76,7 @@ export default function App() {
   const remove = (id) => {
     if (commit(projects.filter(p => p.id !== id))) {
       if (id === currentId) setCurrentId(null)
+      clearProject(id).catch(() => {})   // 그 프로젝트 녹음도 함께 지움
       notify('삭제했어요')
     }
   }
@@ -87,7 +89,7 @@ export default function App() {
     focusIdx={focusIdx} onFocused={() => setFocusIdx(null)} onSample={loadSample} />
   else if (tab === 'CHECK') body = <Check project={current} onResult={setCheck} onFix={(i) => { setFocusIdx(i); go('SHEET') }}
     goSheet={() => go('SHEET')} goBuild={() => go('BUILD')} onNew={() => { setTab('HOME'); setView('new') }} onSample={loadSample} />
-  else if (tab === 'BUILD') body = <Build project={current} goCheck={() => go('CHECK')} onNew={() => { setTab('HOME'); setView('new') }} />
+  else if (tab === 'BUILD') body = <Build project={current} notify={notify} goCheck={() => go('CHECK')} onNew={() => { setTab('HOME'); setView('new') }} />
   else body = <Planned id={tab} project={current} onNew={() => { setTab('HOME'); setView('new') }} />
 
   return (

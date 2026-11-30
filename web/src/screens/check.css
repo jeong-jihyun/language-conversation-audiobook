@@ -22,3 +22,18 @@
 .file-row .prob { border-bottom: 0; }
 .plist li:last-child.file-row { border-bottom: 0; }
 .dl { flex: none; min-height: 44px; padding: 0 14px; margin-right: 8px; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--brand-dark); text-decoration: none; border-radius: 999px; background: var(--brand-soft); }
+.recline { display: flex; gap: 10px; align-items: center; background: var(--surface); border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: 12px 12px 12px 14px; border: 2px solid transparent; }
+.recline.on { border-color: var(--danger); }
+.rec-btns { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.rbtn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); display: grid; place-items: center; cursor: pointer; color: var(--muted); }
+.rbtn:disabled { opacity: .4; }
+.rbtn.rec .circ { width: 16px; height: 16px; border-radius: 50%; background: var(--danger); }
+.rbtn.stop { background: var(--danger); border-color: var(--danger); }
+.rbtn.stop .sq { width: 14px; height: 14px; border-radius: 3px; background: #fff; }
+.rbtn.ghost { width: 44px; height: 32px; border: 0; background: none; }
+.tri.dark { border-left-color: var(--brand-dark); }
+.pause.dark { border-color: var(--brand-dark); }
+.rec-timer { color: var(--danger); font-size: 12px; font-weight: 700; margin-top: 2px; }
+.voice-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.voice-pick .choice-pill { flex-direction: column; min-height: 64px; border-radius: 14px; gap: 2px; justify-content: center; }
+.voice-pick .choice-pill small { font-weight: 500; font-size: 11px; opacity: .85; }

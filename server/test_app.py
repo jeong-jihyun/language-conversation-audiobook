@@ -48,3 +48,42 @@ def test_job_builds_and_deletes():
     assert mp3.headers["content-type"] == "audio/mpeg" and len(mp3.content) > 1000
     assert c.delete(f"/api/v1/jobs/{jid}").json()["deleted"] is True
     assert c.get(f"/api/v1/jobs/{jid}").status_code == 404
+
+
+def _tone(path, freq=440, sec=1.0, fmt="webm"):
+    import subprocess
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"sine=frequency={freq}:duration={sec}", path], check=True)
+
+
+def _mean_volume_db(mp3_bytes, tmp):
+    import re, subprocess
+    p = tmp / "o.mp3"; p.write_bytes(mp3_bytes)
+    out = subprocess.run(["ffmpeg", "-i", str(p), "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr
+    return float(re.search(r"mean_volume: (-?[\d.]+) dB", out).group(1))
+
+
+def test_recorded_job_has_real_sound(tmp_path):
+    import json
+    files = []
+    for no, ext in (("1", "webm"), ("2", "m4a"), ("3", "mp3")):   # 폰마다 다른 녹음 형식
+        p = tmp_path / f"{no}.{ext}"; _tone(str(p), 300 + int(no) * 100)
+        files.append(("files", (p.name, p.read_bytes())))
+    r = c.post("/api/v1/jobs/recorded", data={"meta": json.dumps({"rows": ROWS, "title": "녹음 시험", "gap_sec": 1})}, files=files)
+    assert r.status_code == 202, r.text
+    jid = r.json()["id"]
+    for _ in range(120):
+        s = c.get(f"/api/v1/jobs/{jid}").json()
+        if s["status"] != "running":
+            break
+        time.sleep(0.25)
+    assert s["status"] == "completed", s
+    mp3 = c.get(f"/api/v1/jobs/{jid}/files/01_공항.mp3").content
+    assert _mean_volume_db(mp3, tmp_path) > -40      # 무음은 -91dB 근처, 실제 소리는 훨씬 큼
+    c.delete(f"/api/v1/jobs/{jid}")
+
+
+def test_recorded_job_reports_missing(tmp_path):
+    import json
+    p = tmp_path / "1.webm"; _tone(str(p))
+    r = c.post("/api/v1/jobs/recorded", data={"meta": json.dumps({"rows": ROWS})}, files=[("files", (p.name, p.read_bytes()))])
+    assert r.status_code == 422 and r.json()["detail"]["missing"] == ["2", "3"]
