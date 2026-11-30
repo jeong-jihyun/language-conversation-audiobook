@@ -8,3 +8,8 @@
 .prob-line { flex: none; min-width: 44px; padding: 4px 8px; border-radius: 8px; background: #FBE7E6; color: var(--danger); font-weight: 800; font-size: 13px; text-align: center; }
 .prob-msg { display: block; font-weight: 600; font-size: 14px; }
 .rules ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.8; }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; background: #C9C4DD; }
+.dot.ok { background: var(--success); }
+.dot.waking { background: var(--warning); animation: blink 1s infinite; }
+.dot.error { background: var(--danger); }
+@keyframes blink { 50% { opacity: .3; } }

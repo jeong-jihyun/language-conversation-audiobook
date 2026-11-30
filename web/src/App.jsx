@@ -7,6 +7,7 @@ import Guide from './screens/Guide.jsx'
 import Sheet from './screens/Sheet.jsx'
 import Check from './screens/Check.jsx'
 import { SAMPLE_ROWS } from './sample.js'
+import Build from './screens/Build.jsx'
 
 /* 탭 정의 (기능정의서/UI 설계서 기준) */
 const TABS = [
@@ -19,7 +20,6 @@ const TABS = [
 
 /* 아직 안 만든 탭: 어느 단계에서 채워지는지 정직하게 표시 */
 const PLANNED = {
-  BUILD: ['제작', '6~7단계', '녹음 · 음성 공급자 · 간격 설정 · 진행 상태 표시'],
   OUTPUTS: ['보관함', '8단계', '챕터 MP3 플레이어 · 목차 · 교재 PDF · 상품 설명'],
 }
 function Planned({ id, project, onNew }) {
@@ -87,6 +87,7 @@ export default function App() {
     focusIdx={focusIdx} onFocused={() => setFocusIdx(null)} onSample={loadSample} />
   else if (tab === 'CHECK') body = <Check project={current} onResult={setCheck} onFix={(i) => { setFocusIdx(i); go('SHEET') }}
     goSheet={() => go('SHEET')} goBuild={() => go('BUILD')} onNew={() => { setTab('HOME'); setView('new') }} onSample={loadSample} />
+  else if (tab === 'BUILD') body = <Build project={current} goCheck={() => go('CHECK')} onNew={() => { setTab('HOME'); setView('new') }} />
   else body = <Planned id={tab} project={current} onNew={() => { setTab('HOME'); setView('new') }} />
 
   return (

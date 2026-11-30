@@ -1,0 +1,104 @@
+import { useEffect, useRef, useState } from 'react'
+import { Icon } from '../icons.jsx'
+import { health, createJob, jobStatus, fileUrl } from '../api.js'
+import './check.css'
+
+const KB = (b) => b > 1e6 ? `${(b / 1e6).toFixed(1)}MB` : `${Math.max(1, Math.round(b / 1e3))}KB`
+const LABEL = { 'textbook.pdf': '교재 PDF', 'toc.txt': '목차', 'listing_draft.txt': '상품 설명 초안' }
+
+// 5단계: 서버 연결 + 시험 제작(무음). 녹음·간격 설정은 6~7단계, 폰 보관함은 8단계에서 붙임
+export default function Build({ project, goCheck, onNew }) {
+  const [srv, setSrv] = useState({ state: 'idle', sec: 0 })   // idle | waking | ok | error
+  const [job, setJob] = useState(null)                         // { id, status, progress, step, files, error }
+  const [err, setErr] = useState('')
+  const alive = useRef(true)
+  useEffect(() => () => { alive.current = false }, [])
+
+  const wake = async () => {
+    setSrv({ state: 'waking', sec: 0 })
+    const t0 = Date.now(); const tick = setInterval(() => alive.current && setSrv(s => ({ ...s, sec: Math.round((Date.now() - t0) / 1000) })), 1000)
+    try { const h = await health(); if (alive.current) setSrv({ state: h.ffmpeg ? 'ok' : 'error', sec: 0 }) }
+    catch (e) { if (alive.current) { setSrv({ state: 'error', sec: 0 }); setErr(e.message) } }
+    finally { clearInterval(tick) }
+  }
+  useEffect(() => { wake() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!project) return (
+    <section className="screen"><h1 className="h1">제작</h1>
+      <div className="card empty"><p className="muted">먼저 새 오디오북을 만들어 주세요</p>
+        <button className="btn btn-primary btn-block" onClick={onNew}>새 오디오북 만들기</button></div></section>)
+
+  const passed = ['check_passed', 'building', 'completed', 'failed'].includes(project.status)
+
+  const start = async () => {
+    setErr('')
+    try {
+      const { id } = await createJob({ rows: project.sentences, title: project.title, provider: 'silent', gap_sec: 3 })
+      setJob({ id, status: 'running', progress: 0, step: '준비 중', files: [] })
+      while (alive.current) {
+        await new Promise(r => setTimeout(r, 1000))
+        const s = await jobStatus(id)
+        if (!alive.current) return
+        setJob({ id, ...s })
+        if (s.status !== 'running') break
+      }
+    } catch (e) { setErr(e.message); setJob(null) }
+  }
+
+  const running = job?.status === 'running'
+  return (
+    <section className="screen" aria-labelledby="build-title">
+      <h1 id="build-title" className="h1">제작</h1>
+      <p className="caption ellipsis">{project.title} · {project.sentences.length}문장</p>
+
+      <div className="card row" role="status">
+        <span className={`dot ${srv.state}`} aria-hidden="true" />
+        <div style={{ flex: 1 }}>
+          <p className="h2" style={{ fontSize: 15 }}>
+            {srv.state === 'ok' ? '제작 서버 연결됨' : srv.state === 'waking' ? '제작 서버 깨우는 중…' : srv.state === 'error' ? '제작 서버에 연결하지 못했어요' : '서버 확인 전'}</p>
+          <p className="caption num" style={{ margin: 0 }}>
+            {srv.state === 'waking' ? `${srv.sec}초 지남 · 무료 서버라 처음엔 최대 1분 걸려요` : '무료 서버는 15분 쉬면 잠들어요'}</p>
+        </div>
+        {srv.state === 'error' && <button className="btn btn-secondary" style={{ minHeight: 44 }} onClick={wake}>다시</button>}
+      </div>
+
+      {!passed ? (
+        <div className="card empty">
+          <p className="muted">검수를 통과해야 제작할 수 있어요</p>
+          <button className="btn btn-primary btn-block" onClick={goCheck}>검수하러 가기</button>
+        </div>
+      ) : (<>
+        <div className="banner" role="note">
+          <span style={{ color: 'var(--warning)', flex: 'none' }}><Icon name="warn" size={20} /></span>
+          <span><b>지금은 시험용 무음(silent)으로만 만들어요.</b> 판매용이 아니에요. 녹음 연결은 6단계, 간격 설정은 7단계에서 추가돼요.</span>
+        </div>
+        <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} onClick={start} disabled={srv.state !== 'ok' || running}>
+          {running ? <><span className="spinner" aria-hidden="true" /> 만드는 중…</> : '시험 제작 시작 (무음)'}
+        </button>
+      </>)}
+
+      {err && <p className="form-err" role="alert" style={{ marginTop: 10 }}>{err}</p>}
+
+      {job && (
+        <div className="card">
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <p className="h2" style={{ fontSize: 15 }}>{job.status === 'completed' ? '완료' : job.status === 'failed' ? '실패' : job.step}</p>
+            <span className="num caption">{job.progress}%</span>
+          </div>
+          <div className="progress" style={{ marginTop: 8 }} role="progressbar" aria-valuenow={job.progress} aria-valuemin="0" aria-valuemax="100"><span style={{ width: job.progress + '%' }} /></div>
+          {job.status === 'failed' && <p className="form-err" style={{ marginTop: 8 }}>{job.error}</p>}
+          {job.status === 'completed' && <>
+            <ul className="plist" style={{ marginTop: 12, boxShadow: 'none', border: '1px solid var(--border)' }}>
+              {job.files.map(f => (
+                <li key={f.name}><a className="prob" href={fileUrl(job.id, f.name)} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>
+                  <Icon name={f.name.endsWith('.mp3') ? 'build' : 'sheet'} size={20} />
+                  <span style={{ flex: 1, minWidth: 0 }}><span className="prob-msg ellipsis">{LABEL[f.name] || f.name}</span><span className="caption num">{KB(f.bytes)}</span></span>
+                  <Icon name="chevron" size={18} /></a></li>))}
+            </ul>
+            <p className="caption" style={{ marginTop: 8 }}>서버의 파일은 30분 뒤 자동으로 지워져요. 폰 보관함 저장은 8단계에서 붙여요.</p>
+          </>}
+        </div>
+      )}
+    </section>
+  )
+}
