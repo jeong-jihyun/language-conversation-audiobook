@@ -1,0 +1,110 @@
+/* LINGOBOOK STUDIO 디자인 시스템 — docs PNG 시안(보라) 기준
+   구조 규칙(간격·터치 44px·버튼 52px·입력 50px·접근성)은 Design_System.docx 를 따름 */
+:root {
+  /* 컬러 */
+  --ink: #1E1B3A;          /* 본문/헤더 */
+  --brand: #7C4DFF;        /* CTA/활성 탭 */
+  --brand-dark: #5B2FD6;   /* pressed/강조 */
+  --brand-soft: #EFE8FF;   /* 선택 배경, 칩 */
+  --brand-grad: linear-gradient(135deg, #8E63FF 0%, #6A3FE0 100%);
+  --canvas: #F7F3FF;       /* 앱 배경 */
+  --surface: #FFFFFF;      /* 카드/입력 */
+  --muted: #6B6787;        /* 보조 텍스트 */
+  --border: #E9E3F7;       /* 구분선 */
+  --success: #16845B;      /* 검수 통과 */
+  --warning: #B7791F;      /* 약관 경고 */
+  --danger: #C2413B;       /* 오류/실패 */
+  /* 간격 */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+  /* 모서리·그림자 */
+  --radius-sm: 10px; --radius-md: 16px; --radius-lg: 24px; --radius-pill: 999px;
+  --shadow-card: 0 8px 28px rgba(76, 45, 160, .08);
+  --nav-h: 68px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--canvas); color: var(--ink);
+  font: 400 15px/1.55 "Pretendard Variable", Pretendard, -apple-system, "Noto Sans KR", sans-serif;
+  -webkit-font-smoothing: antialiased; word-break: keep-all; overflow-wrap: anywhere;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid #B79BFF; outline-offset: 2px; border-radius: 8px; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* 앱 틀 */
+.app { max-width: 520px; min-height: 100dvh; margin: 0 auto; position: relative;
+  background: radial-gradient(120% 60% at 100% 0%, #EDE4FF 0%, var(--canvas) 55%);
+  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px); }
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 6px; }
+.brand { display: flex; align-items: center; gap: 8px; }
+.brand img { width: 34px; height: 26px; }
+.brand-name { font-weight: 800; font-size: 13px; line-height: 1.05; letter-spacing: .2px; }
+.icon-btn { width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; }
+.screen { padding: 8px 20px 20px; animation: fade .2s ease-out; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .screen { animation: none; } }
+
+/* 타이포 */
+.display { font-size: clamp(22px, 6.4vw, 26px); font-weight: 800; line-height: 1.3; letter-spacing: -.6px; margin: 10px 0 6px; }
+.h1 { font-size: 22px; font-weight: 700; letter-spacing: -.4px; margin: 6px 0 4px; }
+.h2 { font-size: 17px; font-weight: 650; margin: 0; }
+.label { font-size: 13px; font-weight: 600; }
+.caption { font-size: 12px; color: var(--muted); }
+.muted { color: var(--muted); }
+
+/* 카드 */
+.card { background: var(--surface); border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: var(--space-4); margin: var(--space-3) 0; }
+.section-head { display: flex; justify-content: space-between; align-items: baseline; margin: 22px 0 4px; }
+
+/* 홈 히어로 */
+.hero { display: flex; align-items: center; gap: 8px; }
+.hero-text { flex: 1; }
+.hero-art { width: 112px; height: 112px; flex: none; }
+
+/* 버튼 */
+.btn { min-height: 52px; border: 0; border-radius: var(--radius-pill); padding: 0 22px; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn-primary { background: var(--brand-grad); color: #fff; box-shadow: 0 8px 20px rgba(106, 63, 224, .28); }
+.btn-primary:active { background: var(--brand-dark); }
+.btn-secondary { background: var(--surface); color: var(--brand-dark); border: 1px solid var(--border); }
+.btn-block { width: 100%; }
+.btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+
+/* 칩 */
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 600; }
+.chip-brand { background: var(--brand-soft); color: var(--brand-dark); }
+.chip-warn { background: #FDF3E1; color: var(--warning); }
+.chip-ok { background: #E3F4EC; color: var(--success); }
+.chip-err { background: #FBE7E6; color: var(--danger); }
+
+/* 진행 막대 */
+.progress { height: 8px; background: var(--brand-soft); border-radius: var(--radius-pill); overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--brand-grad); border-radius: inherit; }
+
+/* 단계 목록 */
+.steps { list-style: none; margin: 0; padding: 0; }
+.steps li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.steps li:last-child { border: 0; }
+.step-num { width: 32px; height: 32px; border-radius: 10px; background: var(--brand-soft); color: var(--brand-dark); display: grid; place-items: center; font-weight: 800; flex: none; }
+
+/* 배너 */
+.banner { display: flex; gap: 10px; align-items: flex-start; background: #FFF8EC; border: 1px solid #F3DDB5; color: #7A5212; border-radius: var(--radius-md); padding: 12px 14px; font-size: 13px; }
+
+/* 빈 상태 */
+.empty { text-align: center; padding: 28px 16px; }
+.empty-icon { width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 20px; background: var(--brand-soft); display: grid; place-items: center; }
+
+/* 하단 탭 */
+.nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 520px;
+  background: rgba(255,255,255,.96); backdrop-filter: blur(10px); border-top: 1px solid var(--border);
+  display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); z-index: 10; }
+.nav button { min-height: 56px; border: 0; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 11px; font-weight: 600; color: #9A95B5; }
+.nav button[aria-current="page"] { color: var(--brand); }
+.nav button[aria-current="page"] .nav-ic { background: var(--brand-soft); }
+.nav-ic { width: 40px; height: 28px; border-radius: var(--radius-pill); display: grid; place-items: center; }
+
+/* 디자인 토큰 미리보기 */
+.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.swatch { border-radius: 12px; height: 44px; border: 1px solid var(--border); }
