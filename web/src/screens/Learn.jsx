@@ -4,6 +4,7 @@ import { LANGS, find } from '../store.js'
 import { canSpeak, loadVoices, voicesFor, speak, stopSpeak, estimateSec } from '../speech.js'
 import { useRecorder } from '../useRecorder.js'
 import { putRec, getRec } from '../recstore.js'
+import { VOICES, voiceForSpeaker, ttsUrl } from '../voices.js'
 import './learn.css'
 
 const RATES = [0.75, 1, 1.25]
@@ -25,14 +26,21 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
   const [mine, setMine] = useState(null)       // 이 문장의 내 녹음 blob
   const [showMeaning, setShowMeaning] = useState(true)
   const [setOpen, setSetOpen] = useState(false)
+  const [aiFail, setAiFail] = useState(false)   // AI 성우가 안 돼서 폰 음성으로 바꿨는지
   const rec = useRecorder()
   const audio = useRef(null)
   const cancelled = useRef(false)
+  const lastDur = useRef(0)
 
   const lang = project?.lang || 'en'
   const langVoices = voicesFor(voices, lang)
   const voice = langVoices.find(v => v.voiceURI === pref[lang]) || langVoices[0]
   const rate = pref.rate || 1
+  const mode = pref.mode || 'ai'                         // ai: AI 성우(기본) | device: 폰 음성
+  const aiList = VOICES[lang] || VOICES.en
+  const aiId = pref['ai_' + lang] || aiList[0].id
+  const tone = pref.tone || 0
+  const speakers = [...new Set(rows.map(r => r.speaker).filter(Boolean))]
 
   const chapters = ['전체', ...new Set(rows.map(r => r.situation).filter(Boolean))]
   const list = chap === '전체' ? rows : rows.filter(r => r.situation === chap)
@@ -62,7 +70,27 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
         <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} onClick={onSample}>예시 문장으로 바로 연습해 보기</button>
         <button className="btn btn-secondary btn-block" style={{ marginTop: 8 }} onClick={goSheet}>문장표 채우러 가기</button></div></section>)
 
-  const playNative = () => speak(row.text, { lang, voice, rate })
+  // 원어민 음성: AI 성우 → 실패하면 폰 음성으로 자동 전환
+  const playAi = (r = row) => new Promise(res => {
+    const v = voiceForSpeaker(lang, aiId, speakers, r.speaker)
+    audio.current?.pause()
+    const a = new Audio(ttsUrl(v, r.text, { tone, speed: rate })); audio.current = a
+    const t = setTimeout(() => res(false), 20000)
+    a.onloadedmetadata = () => { lastDur.current = a.duration || 0 }
+    a.onended = () => { clearTimeout(t); res(true) }
+    a.onerror = () => { clearTimeout(t); res(false) }
+    a.play().catch(() => { clearTimeout(t); res(false) })
+  })
+  const playNative = async () => {
+    if (mode === 'ai') {
+      const ok = await playAi()
+      if (ok) setAiFail(false)
+      if (ok || cancelled.current) return ok
+      setAiFail(true)
+    }
+    lastDur.current = 0
+    return speak(row.text, { lang, voice, rate })
+  }
   const playMine = () => new Promise(res => {
     if (!mine) return res()
     audio.current?.pause()
@@ -77,7 +105,7 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
     if (cancelled.current) return
     if (!ok0) { setPhase('idle'); return rec.setErr(NO_VOICE) }
     setPhase('follow')
-    const ok = await rec.start(estimateSec(row.text) / Math.min(rate, 1) + 1.5, async (blob) => {
+    const ok = await rec.start((lastDur.current || estimateSec(row.text) / Math.min(rate, 1)) + 1.5, async (blob) => {
       setMine(blob); setPhase('compare')
       try { await putRec(meKey(project.id), row.no, blob) } catch { /* 저장 실패해도 이번 비교는 가능 */ }
     })
@@ -90,7 +118,7 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
   const idx = list.indexOf(row)
   const go = (d) => setI(Math.max(0, Math.min(list.length - 1, idx + d)))
   const busy = phase === 'native' || phase === 'follow' || phase === 'mine'
-  const recMax = estimateSec(row.text) / Math.min(rate, 1) + 1.5
+  const recMax = (lastDur.current || estimateSec(row.text) / Math.min(rate, 1)) + 1.5
 
   return (
     <section className="screen" aria-labelledby="learn-title">
@@ -102,15 +130,34 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
 
       {setOpen && (
         <div className="card">
-          <p className="label" style={{ marginTop: 0 }}>원어민 목소리 (이 폰에 들어 있는 음성)</p>
-          {langVoices.length
-            ? <select className="select" value={voice?.voiceURI} onChange={e => updPref({ [lang]: e.target.value })}>
-                {langVoices.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}</select>
-            : <p className="caption warn-line">이 폰에 {find(LANGS, lang)?.label} 음성이 없어요. 폰 설정 → 언어 → 텍스트 음성 변환(음성 출력)에서 {find(LANGS, lang)?.label} 음성을 내려받으면 더 자연스러워요.</p>}
+          <div className="seg seg2">
+            <button type="button" className="choice-pill sm" aria-pressed={mode === 'ai'} onClick={() => { updPref({ mode: 'ai' }); setAiFail(false) }}>AI 성우</button>
+            <button type="button" className="choice-pill sm" aria-pressed={mode === 'device'} onClick={() => updPref({ mode: 'device' })}>폰 음성</button>
+          </div>
+          {mode === 'ai' ? <>
+            <p className="label">성우 {speakers.length > 1 && <span className="opt">· 대화의 다음 화자는 다른 성별 성우가 자동으로 읽어요</span>}</p>
+            <div className="voice-grid">
+              {aiList.map(v => (
+                <button key={v.id} type="button" className="voice-card" aria-pressed={aiId === v.id} onClick={() => updPref({ ['ai_' + lang]: v.id })}>
+                  <span className={`vava ${v.gender}`} aria-hidden="true">{v.name[0]}</span>
+                  <span style={{ minWidth: 0 }}><b>{v.name}</b><span className="caption vdesc">{v.gender === 'female' ? '여' : '남'} · {v.desc}</span></span>
+                </button>))}
+            </div>
+            <p className="label">톤 <span className="opt num">{tone > 0 ? `+${tone}` : tone} (낮게 ↔ 높게)</span></p>
+            <input className="range" type="range" min="-10" max="10" step="2" value={tone} onChange={e => updPref({ tone: Number(e.target.value) })} aria-label="톤" />
+          </> : <>
+            <p className="label">폰 목소리 (이 폰에 들어 있는 음성)</p>
+            {langVoices.length
+              ? <select className="select" value={voice?.voiceURI} onChange={e => updPref({ [lang]: e.target.value })}>
+                  {langVoices.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}</select>
+              : <p className="caption warn-line">이 폰에 {find(LANGS, lang)?.label} 음성이 없어요. 폰 설정 → 언어 → 텍스트 음성 변환에서 내려받을 수 있어요.</p>}
+          </>}
           <p className="label">속도</p>
           <div className="seg">{RATES.map(r => <button key={r} type="button" className="choice-pill" aria-pressed={rate === r} onClick={() => updPref({ rate: r })}>{r}배</button>)}</div>
+          {mode === 'ai' && <button type="button" className="btn btn-secondary btn-block" style={{ marginTop: 12 }} onClick={listen}>이 설정으로 들어 보기</button>}
         </div>
       )}
+      {mode === 'ai' && aiFail && <p className="caption warn-line">AI 성우에 연결하지 못해 폰 음성으로 읽었어요. 잠시 후 다시 시도돼요.</p>}
 
       {!canSpeak() && <p className="caption warn-line">이 브라우저는 음성 읽기를 지원하지 않아요. 크롬이나 사파리에서 열어 주세요.</p>}
 
@@ -120,7 +167,7 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
 
       <div className="learn-card card">
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <span className="line-sp num">#{row.no}{row.speaker ? ` · ${row.speaker}` : ''}</span>
+          <span className="line-sp num">#{row.no}{row.speaker ? ` · ${row.speaker}` : ''}{mode === 'ai' ? ` · 🎙 ${voiceForSpeaker(lang, aiId, speakers, row.speaker).name}` : ''}</span>
           <span className="caption num">{idx + 1} / {list.length}</span>
         </div>
         <div className="progress" style={{ height: 4, margin: '8px 0 14px' }}><span style={{ width: `${(idx + 1) / list.length * 100}%` }} /></div>
@@ -156,7 +203,7 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
         <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => go(-1)} disabled={idx === 0}>‹ 이전</button>
         <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => go(1)} disabled={idx === list.length - 1}>다음 ›</button>
       </div>
-      <p className="caption" style={{ textAlign: 'center', marginTop: 12 }}>원어민 음성은 이 폰에 들어 있는 음성이라 폰마다 목소리가 달라요 · 내 녹음은 이 폰에만 저장돼요</p>
+      <p className="caption" style={{ textAlign: 'center', marginTop: 12 }}>{mode === 'ai' ? 'AI 성우: Microsoft 신경망 음성 · 처음 듣는 문장은 1~3초 걸려요' : '폰 음성은 폰마다 목소리가 달라요'} · 내 녹음은 이 폰에만 저장돼요</p>
     </section>
   )
 }

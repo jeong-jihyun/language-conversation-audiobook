@@ -17,3 +17,17 @@
 .learn-btns .tri.dark { border-left-width: 10px; border-top-width: 6px; border-bottom-width: 6px; margin: 0; }
 .choice-pill.sm { min-height: 38px; padding: 0 14px; font-size: 13px; }
 .select { width: 100%; height: 48px; border: 1px solid var(--border); border-radius: 12px; padding: 0 12px; background: var(--surface); }
+.voice-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.voice-card { min-width: 0; overflow: hidden; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px; min-height: 60px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--surface); cursor: pointer; }
+.voice-card[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
+.voice-card b { display: block; font-size: 14px; }
+.vava { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; flex: none; }
+.vava.female { background: #FBE4EF; color: #C2417E; }
+.vava.male { background: #E2ECFB; color: #3D6BC9; }
+.range { width: 100%; accent-color: var(--brand); height: 32px; }
+.voice-card > span:last-child { min-width: 0; display: block; }
+.voice-card .ellipsis { display: block; }
+.vdesc { display: block; line-height: 1.35; word-break: keep-all; }
+.voice-card { align-items: flex-start; }
+.voice-card .vava { margin-top: 2px; }
+@media (max-width: 360px) { .voice-grid { grid-template-columns: minmax(0, 1fr); } }
