@@ -154,11 +154,13 @@ def job_status(jid: str):
 
 
 @app.get("/api/v1/jobs/{jid}/files/{name}")
-def job_file(jid: str, name: str):
+def job_file(jid: str, name: str, dl: int = 0):
+    """기본은 바로 열기(미리듣기·미리보기), ?dl=1 이면 내려받기."""
     j = get_job(jid)
     if name not in {f["name"] for f in j["files"]}:
         raise HTTPException(404, {"code": "NO_FILE", "message": "파일이 없어요."})
-    return FileResponse(os.path.join(j["dir"], "out", name), filename=name)
+    return FileResponse(os.path.join(j["dir"], "out", name), filename=name,
+                        content_disposition_type="attachment" if dl else "inline")
 
 
 @app.delete("/api/v1/jobs/{jid}")

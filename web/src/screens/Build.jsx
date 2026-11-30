@@ -4,6 +4,29 @@ import { health, createJob, jobStatus, fileUrl } from '../api.js'
 import './check.css'
 
 const KB = (b) => b > 1e6 ? `${(b / 1e6).toFixed(1)}MB` : `${Math.max(1, Math.round(b / 1e3))}KB`
+const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+
+// 결과 MP3 미리듣기: 오디오 하나를 돌려 쓰고, 다른 줄을 누르면 그 파일로 바뀜
+function Player({ src, name, playing, onToggle }) {
+  const ref = useRef(null)
+  const [t, setT] = useState({ cur: 0, dur: 0 })
+  useEffect(() => { const a = ref.current; if (!a) return; if (playing) a.play().catch(() => onToggle(null)); else a.pause() }, [playing, src])   // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="prob" style={{ cursor: 'default' }}>
+      <button className="play" aria-label={`${name} ${playing ? '일시정지' : '재생'}`} onClick={() => onToggle(playing ? null : src)}>
+        {playing ? <span className="pause" aria-hidden="true" /> : <span className="tri" aria-hidden="true" />}
+      </button>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span className="prob-msg ellipsis">{name}</span>
+        <span className="mini-bar"><span style={{ width: t.dur ? (t.cur / t.dur * 100) + '%' : 0 }} /></span>
+        <span className="caption num">{mmss(t.cur)} / {t.dur ? mmss(t.dur) : '--:--'}</span>
+      </span>
+      <audio ref={ref} src={src} preload="metadata" onLoadedMetadata={e => setT({ cur: 0, dur: e.target.duration })}
+        onTimeUpdate={e => setT({ cur: e.target.currentTime, dur: e.target.duration })} onEnded={() => onToggle(null)} />
+    </div>
+  )
+}
+
 const LABEL = { 'textbook.pdf': '교재 PDF', 'toc.txt': '목차', 'listing_draft.txt': '상품 설명 초안' }
 
 // 5단계: 서버 연결 + 시험 제작(무음). 녹음·간격 설정은 6~7단계, 폰 보관함은 8단계에서 붙임
@@ -11,6 +34,7 @@ export default function Build({ project, goCheck, onNew }) {
   const [srv, setSrv] = useState({ state: 'idle', sec: 0 })   // idle | waking | ok | error
   const [job, setJob] = useState(null)                         // { id, status, progress, step, files, error }
   const [err, setErr] = useState('')
+  const [playing, setPlaying] = useState(null)   // 재생 중인 MP3 주소
   const alive = useRef(true)
   useEffect(() => () => { alive.current = false }, [])
 
@@ -89,12 +113,19 @@ export default function Build({ project, goCheck, onNew }) {
           {job.status === 'failed' && <p className="form-err" style={{ marginTop: 8 }}>{job.error}</p>}
           {job.status === 'completed' && <>
             <ul className="plist" style={{ marginTop: 12, boxShadow: 'none', border: '1px solid var(--border)' }}>
-              {job.files.map(f => (
-                <li key={f.name}><a className="prob" href={fileUrl(job.id, f.name)} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>
-                  <Icon name={f.name.endsWith('.mp3') ? 'build' : 'sheet'} size={20} />
-                  <span style={{ flex: 1, minWidth: 0 }}><span className="prob-msg ellipsis">{LABEL[f.name] || f.name}</span><span className="caption num">{KB(f.bytes)}</span></span>
-                  <Icon name="chevron" size={18} /></a></li>))}
+              {job.files.map(f => f.name.endsWith('.mp3') ? (
+                <li key={f.name}><Player src={fileUrl(job.id, f.name)} name={f.name.replace(/^\d+_/, '').replace(/\.mp3$/, '')}
+                  playing={playing === fileUrl(job.id, f.name)} onToggle={setPlaying} /></li>
+              ) : (
+                <li key={f.name} className="file-row">
+                  <a className="prob" href={fileUrl(job.id, f.name)} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none', flex: 1 }}>
+                    <Icon name="sheet" size={20} />
+                    <span style={{ flex: 1, minWidth: 0 }}><span className="prob-msg ellipsis">{LABEL[f.name] || f.name}</span><span className="caption num">{KB(f.bytes)} · 눌러서 보기</span></span>
+                  </a>
+                  <a className="dl" href={fileUrl(job.id, f.name, true)} aria-label={`${LABEL[f.name] || f.name} 받기`}>받기</a>
+                </li>))}
             </ul>
+            {job.files.some(f => f.name.endsWith('.mp3')) && <p className="caption" style={{ marginTop: 8 }}>시험용 무음이라 ▶를 눌러도 소리 없이 시간만 흘러가요. 녹음을 연결하면(6단계) 실제 소리가 나요.</p>}
             <p className="caption" style={{ marginTop: 8 }}>서버의 파일은 30분 뒤 자동으로 지워져요. 폰 보관함 저장은 8단계에서 붙여요.</p>
           </>}
         </div>

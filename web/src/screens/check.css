@@ -13,3 +13,12 @@
 .dot.waking { background: var(--warning); animation: blink 1s infinite; }
 .dot.error { background: var(--danger); }
 @keyframes blink { 50% { opacity: .3; } }
+.play { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--brand-grad); display: grid; place-items: center; flex: none; cursor: pointer; box-shadow: 0 6px 14px rgba(106,63,224,.25); }
+.tri { width: 0; height: 0; border-left: 13px solid #fff; border-top: 8px solid transparent; border-bottom: 8px solid transparent; margin-left: 3px; }
+.pause { width: 12px; height: 14px; border-left: 4px solid #fff; border-right: 4px solid #fff; }
+.mini-bar { display: block; height: 4px; border-radius: 4px; background: var(--brand-soft); margin: 6px 0 2px; overflow: hidden; }
+.mini-bar > span { display: block; height: 100%; background: var(--brand); }
+.file-row { display: flex; align-items: center; border-bottom: 1px solid var(--border); }
+.file-row .prob { border-bottom: 0; }
+.plist li:last-child.file-row { border-bottom: 0; }
+.dl { flex: none; min-height: 44px; padding: 0 14px; margin-right: 8px; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--brand-dark); text-decoration: none; border-radius: 999px; background: var(--brand-soft); }

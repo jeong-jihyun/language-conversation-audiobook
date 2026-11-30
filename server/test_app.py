@@ -41,6 +41,10 @@ def test_job_builds_and_deletes():
     assert [ch["nos"] for ch in s["chapters"]] == [["1", "2"], ["3"]]
     toc = c.get(f"/api/v1/jobs/{jid}/files/toc.txt").text
     assert "A table for two, please." in toc
-    assert c.get(f"/api/v1/jobs/{jid}/files/textbook.pdf").content[:4] == b"%PDF"
+    pdf = c.get(f"/api/v1/jobs/{jid}/files/textbook.pdf")
+    assert pdf.content[:4] == b"%PDF" and pdf.headers["content-disposition"].startswith("inline")
+    assert c.get(f"/api/v1/jobs/{jid}/files/toc.txt?dl=1").headers["content-disposition"].startswith("attachment")
+    mp3 = c.get(f"/api/v1/jobs/{jid}/files/01_공항.mp3")
+    assert mp3.headers["content-type"] == "audio/mpeg" and len(mp3.content) > 1000
     assert c.delete(f"/api/v1/jobs/{jid}").json()["deleted"] is True
     assert c.get(f"/api/v1/jobs/{jid}").status_code == 404

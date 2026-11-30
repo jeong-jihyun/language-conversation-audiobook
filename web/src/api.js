@@ -19,4 +19,4 @@ export const health = () => req('/health', {}, 90000)
 export const createJob = (body) => req('/api/v1/jobs', { method: 'POST', body: JSON.stringify(body) })
 export const jobStatus = (id) => req(`/api/v1/jobs/${id}`, {}, 20000)
 export const deleteJob = (id) => req(`/api/v1/jobs/${id}`, { method: 'DELETE' }, 20000).catch(() => {})
-export const fileUrl = (id, name) => `${API}/api/v1/jobs/${id}/files/${encodeURIComponent(name)}`
+export const fileUrl = (id, name, dl = false) => `${API}/api/v1/jobs/${id}/files/${encodeURIComponent(name)}${dl ? '?dl=1' : ''}`
