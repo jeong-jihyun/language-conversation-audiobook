@@ -102,7 +102,7 @@ function AiSheet({ project, hasRows, onDone, onClose }) {
   )
 }
 
-export default function Sheet({ project, onChange, notify, onNew, focusIdx, onFocused }) {
+export default function Sheet({ project, onChange, notify, onNew, focusIdx, onFocused, onSample }) {
   const fileRef = useRef(null)
   const [edit, setEdit] = useState(null)
   // 검수 화면에서 '고칠 곳'을 누르면 그 문장의 수정 시트를 바로 연다
@@ -184,6 +184,8 @@ export default function Sheet({ project, onChange, notify, onNew, focusIdx, onFo
         <button className="tool" onClick={exportCSV} disabled={!rows.length}><Icon name="box" size={20} />CSV 내보내기</button>
         <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={onFile} />
       </div>
+
+      {!rows.length && <button className="btn btn-secondary btn-block" style={{ marginTop: 10 }} onClick={onSample}>예시 문장 넣어 보기 (오류 1개 포함)</button>}
 
       {!rows.length && (
         <div className="card">

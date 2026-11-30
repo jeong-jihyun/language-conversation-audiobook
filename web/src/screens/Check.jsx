@@ -5,7 +5,7 @@ import './check.css'
 
 const time = (iso) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
-export default function Check({ project, onResult, onFix, goSheet, goBuild, onNew }) {
+export default function Check({ project, onResult, onFix, goSheet, goBuild, onNew, onSample }) {
   const rows = project?.sentences ?? []
   // 문장이 바뀌어 상태가 '문장표 준비됨'으로 돌아왔으면 탭을 열 때 자동으로 다시 검수
   const stale = project && rows.length > 0 && !['check_passed', 'check_failed'].includes(project.status) && !['building', 'completed', 'failed'].includes(project.status)
@@ -23,7 +23,17 @@ export default function Check({ project, onResult, onFix, goSheet, goBuild, onNe
     <section className="screen"><h1 className="h1">검수</h1>
       <div className="card empty"><div className="empty-icon" style={{ color: 'var(--brand)' }}><Icon name="sheet" size={30} /></div>
         <p className="muted">검수할 문장이 없어요</p>
-        <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} onClick={goSheet}>문장표 채우러 가기</button></div>
+        <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} onClick={onSample}>예시 문장 넣어 보기 (오류 1개 포함)</button>
+        <button className="btn btn-secondary btn-block" style={{ marginTop: 8 }} onClick={goSheet}>문장표 채우러 가기</button></div>
+      <div className="card rules">
+        <p className="label" style={{ marginTop: 0 }}>검수 기준 (엔진과 같음)</p>
+        <ul className="caption">
+          <li>번호·상황·문장·뜻 칸이 비어 있으면 안 돼요</li>
+          <li>번호는 숫자, 서로 겹치면 안 돼요</li>
+          <li>같은 문장이 두 번 있으면 안 돼요</li>
+          <li>문장은 {MAX_TEXT_LEN}자 이하</li>
+        </ul>
+      </div>
     </section>)
 
   const probs = project.check?.problems ?? []

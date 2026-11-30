@@ -69,7 +69,7 @@ export default function NewProject({ onCancel, onCreate }) {
 
       <div className="tip">
         <span style={{ color: 'var(--brand)', flex: 'none' }}><Icon name="bulb" size={26} stroke={1.6} /></span>
-        <span>다음 화면(문장표)에서 CSV를 가져오거나 직접 입력해요.<br /><span className="caption">AI 대화문 만들기는 3단계에서 추가돼요</span></span>
+        <span>다음 화면(문장표)에서 AI 대화문을 만들거나<br />CSV를 가져오거나 직접 입력해요.</span>
       </div>
 
       <button className="btn btn-primary btn-block" disabled={busy}>프로젝트 만들기 <Icon name="chevron" size={18} /></button>

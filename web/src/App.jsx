@@ -6,6 +6,7 @@ import NewProject from './screens/NewProject.jsx'
 import Guide from './screens/Guide.jsx'
 import Sheet from './screens/Sheet.jsx'
 import Check from './screens/Check.jsx'
+import { SAMPLE_ROWS } from './sample.js'
 
 /* 탭 정의 (기능정의서/UI 설계서 기준) */
 const TABS = [
@@ -64,6 +65,7 @@ export default function App() {
   // 문장이 바뀌면 상태를 문장표 준비됨/초안으로 되돌림 (검수는 다시 해야 함)
   const setSentences = (list) => commit(projects.map(p => p.id !== currentId ? p :
     { ...p, sentences: list, status: list.length ? 'sheet_ready' : 'draft', updatedAt: new Date().toISOString() }))
+  const loadSample = () => { if (setSentences(SAMPLE_ROWS.map(r => ({ ...r })))) notify('예시 6문장을 넣었어요 · 검수 탭에서 확인') }
   // 검수 결과 저장: 오류 없으면 통과, 있으면 오류 상태 (제작 막힘)
   const setCheck = (problems) => commit(projects.map(p => p.id !== currentId ? p :
     { ...p, status: problems.length ? 'check_failed' : 'check_passed', check: { at: new Date().toISOString(), problems }, updatedAt: new Date().toISOString() }))
@@ -82,9 +84,9 @@ export default function App() {
   else if (view === 'new') body = <NewProject onCancel={() => setView(null)} onCreate={create} />
   else if (tab === 'HOME') body = <Home projects={projects} onNew={() => setView('new')} onOpen={open} onDelete={remove} />
   else if (tab === 'SHEET') body = <Sheet project={current} onChange={setSentences} notify={notify} onNew={() => { setTab('HOME'); setView('new') }}
-    focusIdx={focusIdx} onFocused={() => setFocusIdx(null)} />
+    focusIdx={focusIdx} onFocused={() => setFocusIdx(null)} onSample={loadSample} />
   else if (tab === 'CHECK') body = <Check project={current} onResult={setCheck} onFix={(i) => { setFocusIdx(i); go('SHEET') }}
-    goSheet={() => go('SHEET')} goBuild={() => go('BUILD')} onNew={() => { setTab('HOME'); setView('new') }} />
+    goSheet={() => go('SHEET')} goBuild={() => go('BUILD')} onNew={() => { setTab('HOME'); setView('new') }} onSample={loadSample} />
   else body = <Planned id={tab} project={current} onNew={() => { setTab('HOME'); setView('new') }} />
 
   return (
