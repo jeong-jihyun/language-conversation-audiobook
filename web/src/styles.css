@@ -151,3 +151,4 @@ button { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-col
 .sheet { width: 100%; max-width: 520px; background: var(--surface); border-radius: 24px 24px 0 0; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px); background: var(--ink); color: #fff;
   padding: 10px 16px; border-radius: var(--radius-pill); font-size: 13px; z-index: 30; max-width: 90%; }
+

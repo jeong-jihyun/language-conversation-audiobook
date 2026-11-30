@@ -4,6 +4,7 @@ import { loadProjects, saveProjects, newProject, find } from './store.js'
 import Home from './screens/Home.jsx'
 import NewProject from './screens/NewProject.jsx'
 import Guide from './screens/Guide.jsx'
+import Sheet from './screens/Sheet.jsx'
 
 /* 탭 정의 (기능정의서/UI 설계서 기준) */
 const TABS = [
@@ -16,7 +17,6 @@ const TABS = [
 
 /* 아직 안 만든 탭: 어느 단계에서 채워지는지 정직하게 표시 */
 const PLANNED = {
-  SHEET: ['문장표', '3단계', 'CSV 가져오기 · 직접 입력 · 편집/삭제 · AI 대화문 만들기'],
   CHECK: ['검수', '4단계', '행 번호별 오류 목록, 오류가 있으면 제작을 막아요'],
   BUILD: ['제작', '6~7단계', '녹음 · 음성 공급자 · 간격 설정 · 진행 상태 표시'],
   OUTPUTS: ['보관함', '8단계', '챕터 MP3 플레이어 · 목차 · 교재 PDF · 상품 설명'],
@@ -48,7 +48,7 @@ export default function App() {
   const [toast, setToast] = useState('')
   const current = find(projects, currentId)
 
-  const notify = (msg) => { setToast(msg); setTimeout(() => setToast(''), 2600) }
+  const notify = (msg) => { setToast(msg); clearTimeout(window.__t); window.__t = setTimeout(() => setToast(''), 3200) }
   const commit = (next) => {
     if (!saveProjects(next)) { notify('저장하지 못했어요. 사생활 보호 모드인지 확인해 주세요.'); return false }
     setProjects(next); return true
@@ -60,6 +60,9 @@ export default function App() {
     if (!commit([p, ...projects])) return false
     setCurrentId(p.id); notify(`"${p.title}" 프로젝트를 만들었어요`); go('SHEET'); return true
   }
+  // 문장이 바뀌면 상태를 문장표 준비됨/초안으로 되돌림 (검수는 다시 해야 함)
+  const setSentences = (list) => commit(projects.map(p => p.id !== currentId ? p :
+    { ...p, sentences: list, status: list.length ? 'sheet_ready' : 'draft', updatedAt: new Date().toISOString() }))
   const open = (id) => { setCurrentId(id); go('SHEET') }
   const remove = (id) => {
     if (commit(projects.filter(p => p.id !== id))) {
@@ -72,6 +75,7 @@ export default function App() {
   if (view === 'guide') body = <Guide back={() => setView(null)} />
   else if (view === 'new') body = <NewProject onCancel={() => setView(null)} onCreate={create} />
   else if (tab === 'HOME') body = <Home projects={projects} onNew={() => setView('new')} onOpen={open} onDelete={remove} />
+  else if (tab === 'SHEET') body = <Sheet project={current} onChange={setSentences} notify={notify} onNew={() => { setTab('HOME'); setView('new') }} />
   else body = <Planned id={tab} project={current} onNew={() => { setTab('HOME'); setView('new') }} />
 
   return (
