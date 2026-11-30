@@ -9,10 +9,10 @@ function Thumb({ topic, size = 56 }) {
 const meta = (p) => `${find(LANGS, p.lang)?.label ?? ''} · ${find(LEVELS, p.level)?.label ?? ''}`
 
 const FLOW = [
-  ['문장표', 'CSV 가져오기 또는 직접 입력'],
-  ['검수', '빈 칸·중복·길이 초과 확인'],
-  ['제작', '음성 + 따라 말하기 간격으로 MP3'],
-  ['결과', 'MP3·목차·교재 PDF·상품 설명'],
+  ['문장표', 'AI 대화문 · CSV · 직접 입력'],
+  ['듣기', '원어민 음성으로 문장 듣기'],
+  ['따라 말하기', '바로 녹음하고 원어민과 비교'],
+  ['기록', '연습한 문장 · 어려운 문장 복습'],
 ]
 
 export default function Home({ projects, onNew, onOpen, onDelete }) {
@@ -25,8 +25,8 @@ export default function Home({ projects, onNew, onOpen, onDelete }) {
     <section className="screen" aria-labelledby="home-title">
       <div className="hero">
         <div className="hero-text">
-          <h1 id="home-title" className="display">나만의 회화 오디오북을<br />만들어보세요</h1>
-          <p className="muted" style={{ margin: 0 }}>문장표 한 장으로<br />챕터 MP3와 교재 PDF까지.</p>
+          <h1 id="home-title" className="display">원어민처럼 듣고<br />따라 말해 보세요</h1>
+          <p className="muted" style={{ margin: 0 }}>듣고, 따라 말하고,<br />내 발음과 비교해요.</p>
         </div>
         <HeroArt />
       </div>
@@ -42,7 +42,7 @@ export default function Home({ projects, onNew, onOpen, onDelete }) {
                 <span style={{ width: STATUS[current.status].pct + '%' }} /></div>
             </div>
           </div>
-          <button className="btn btn-primary btn-block" style={{ marginTop: 14 }} onClick={() => onOpen(current.id)}>이어서 제작 <Icon name="chevron" size={18} /></button>
+          <button className="btn btn-primary btn-block" style={{ marginTop: 14 }} onClick={() => onOpen(current.id)}>이어서 연습 <Icon name="chevron" size={18} /></button>
           <button className="btn btn-text btn-block" onClick={onNew}>+ 새 오디오북 만들기</button>
         </div>
       ) : (
@@ -81,7 +81,7 @@ export default function Home({ projects, onNew, onOpen, onDelete }) {
       </>}
 
       {sorted.length === 0 && <>
-        <div className="section-head"><h2 className="h2">제작 단계</h2><span className="caption">4단계</span></div>
+        <div className="section-head"><h2 className="h2">연습 방법</h2><span className="caption">4가지</span></div>
         <div className="card"><ol className="steps">
           {FLOW.map(([t, d], i) => <li key={t}><span className="step-num num">{i + 1}</span><div><div style={{ fontWeight: 650 }}>{t}</div><div className="caption">{d}</div></div></li>)}
         </ol></div>
@@ -89,7 +89,7 @@ export default function Home({ projects, onNew, onOpen, onDelete }) {
 
       <div className="banner" role="note" style={{ marginTop: 16 }}>
         <span style={{ color: 'var(--warning)', flex: 'none' }}><Icon name="warn" size={20} /></span>
-        <span><b>음성 상업 이용 조건을 확인하세요.</b> 시험용 무음(silent)은 판매용이 아니며, edge-tts는 비공식 도구라 판매 전 약관 확인이 필요해요.</span>
+        <span><b>AI 문장·폰 음성은 틀릴 수 있어요.</b> 번역·발음은 자동으로 확인되지 않아요. MP3·PDF로 내보내 판매할 때는 음성 이용 조건을 꼭 확인하세요.</span>
       </div>
       <p className="caption" style={{ textAlign: 'center', marginTop: 12 }}>프로젝트는 이 폰의 브라우저에만 저장돼요 (로그인 없음)</p>
 

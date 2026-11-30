@@ -17,6 +17,9 @@ const I = {
   bulb: <><path d="M9 17h6M10 20h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9h5c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z" /></>,
   trash: <><path d="M4.5 7h15M9 7V4.5h6V7M6.5 7l1 13h9l1-13" /></>,
   checkmark: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></>,
+  chart: <><path d="M4 20h16" /><rect x="6" y="11" width="3" height="6" rx="1" /><rect x="11" y="7" width="3" height="10" rx="1" /><rect x="16" y="4" width="3" height="13" rx="1" /></>,
+  tune: <><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>,
 }
 export function Icon({ name, size = 22, stroke = 1.9 }) {
   return (

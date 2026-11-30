@@ -96,7 +96,7 @@ export default function Build({ project, goCheck, onNew, notify }) {
   const running = job?.status === 'running'
   return (
     <section className="screen" aria-labelledby="build-title">
-      <h1 id="build-title" className="h1">제작</h1>
+      <h1 id="build-title" className="h1">MP3·PDF 만들기</h1>
       <p className="caption ellipsis">{project.title} · {project.sentences.length}문장</p>
 
       <div className="card row" role="status">
@@ -119,20 +119,20 @@ export default function Build({ project, goCheck, onNew, notify }) {
         <div className="card">
           <p className="h2" style={{ fontSize: 15 }}>음성</p>
           <div className="voice-pick">
-            <button className="choice-pill" aria-pressed={voice === 'rec'} onClick={() => setVoice('rec')}>내 녹음<small className="num">{recCount}/{total} 녹음됨</small></button>
+            <button className="choice-pill" aria-pressed={voice === 'rec'} onClick={() => setVoice('rec')}>원어민 녹음 파일<small className="num">{recCount}/{total} 준비됨</small></button>
             <button className="choice-pill" aria-pressed={voice === 'silent'} onClick={() => setVoice('silent')}>시험용 무음<small>소리 없음 · 길이만 확인</small></button>
           </div>
           {voice === 'rec' && <>
             <div className="progress" style={{ marginTop: 12 }}><span style={{ width: `${recCount / Math.max(1, total) * 100}%` }} /></div>
             <button className="btn btn-secondary btn-block" style={{ marginTop: 10 }} onClick={() => setRecording(true)}>
-              {recReady ? '녹음 다시 듣기·고치기' : recCount ? `이어서 녹음하기 (${total - recCount}개 남음)` : '문장 녹음하러 가기'}</button>
+              {recReady ? '녹음 파일 확인·고치기' : recCount ? `녹음 파일 더 넣기 (${total - recCount}개 남음)` : '원어민 녹음 파일 넣기'}</button>
           </>}
           {voice === 'silent' && <p className="caption warn-line" style={{ marginBottom: 0 }}>시험용 무음은 소리가 전혀 없어요(판매용 아님). 파일 길이·순서 확인용이에요.</p>}
         </div>
         <button className="btn btn-primary btn-block" style={{ marginTop: 4 }} onClick={start}
           disabled={srv.state !== 'ok' || running || upload || (voice === 'rec' && !recReady)}>
           {upload ? <><span className="spinner" aria-hidden="true" /> 녹음 올리는 중…</> : running ? <><span className="spinner" aria-hidden="true" /> 만드는 중…</>
-            : voice === 'rec' ? (recReady ? '내 녹음으로 제작 시작' : `녹음이 ${total - recCount}개 남았어요`) : '시험 제작 시작 (무음)'}
+            : voice === 'rec' ? (recReady ? '녹음 파일로 MP3·PDF 만들기' : `녹음 파일이 ${total - recCount}개 모자라요`) : '시험 제작 시작 (무음)'}
         </button>
       </>)}
 

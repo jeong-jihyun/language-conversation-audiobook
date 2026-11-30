@@ -23,7 +23,7 @@ export default function Check({ project, onResult, onFix, goSheet, goBuild, onNe
     <section className="screen"><h1 className="h1">검수</h1>
       <div className="card empty"><div className="empty-icon" style={{ color: 'var(--brand)' }}><Icon name="sheet" size={30} /></div>
         <p className="muted">검수할 문장이 없어요</p>
-        <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} onClick={onSample}>예시 문장 넣어 보기 (오류 1개 포함)</button>
+        <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} onClick={onSample}>예시 문장 넣어 보기</button>
         <button className="btn btn-secondary btn-block" style={{ marginTop: 8 }} onClick={goSheet}>문장표 채우러 가기</button></div>
       <div className="card rules">
         <p className="label" style={{ marginTop: 0 }}>검수 기준 (엔진과 같음)</p>
@@ -58,7 +58,7 @@ export default function Check({ project, onResult, onFix, goSheet, goBuild, onNe
       </div>
 
       {passed
-        ? <button className="btn btn-primary btn-block" onClick={goBuild}>제작으로 이동 <Icon name="chevron" size={18} /></button>
+        ? <button className="btn btn-primary btn-block" onClick={goBuild}>MP3·PDF 만들기로 <Icon name="chevron" size={18} /></button>
         : <button className="btn btn-secondary btn-block" onClick={run}>다시 검수</button>}
 
       {!passed && probs.length > 0 && <>

@@ -185,7 +185,7 @@ export default function Sheet({ project, onChange, notify, onNew, focusIdx, onFo
         <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={onFile} />
       </div>
 
-      {!rows.length && <button className="btn btn-secondary btn-block" style={{ marginTop: 10 }} onClick={onSample}>예시 문장 넣어 보기 (오류 1개 포함)</button>}
+      {!rows.length && <button className="btn btn-secondary btn-block" style={{ marginTop: 10 }} onClick={onSample}>예시 문장 넣어 보기</button>}
 
       {!rows.length && (
         <div className="card">
@@ -221,7 +221,7 @@ export default function Sheet({ project, onChange, notify, onNew, focusIdx, onFo
         </div>
       ))}
 
-      {rows.length > 0 && <p className="caption" style={{ textAlign: 'center', marginTop: 14 }}>문장을 누르면 고칠 수 있어요 · 다음: 검수 탭</p>}
+      {rows.length > 0 && <p className="caption" style={{ textAlign: 'center', marginTop: 14 }}>문장을 누르면 고칠 수 있어요 · 다음: 학습 탭에서 따라 말하기</p>}
 
       {edit && <EditSheet initial={edit} situations={situations} onSave={saveRow} onDelete={delRow} onClose={() => setEdit(null)} />}
       {ai && <AiSheet project={project} hasRows={rows.length > 0} onDone={aiDone} onClose={() => setAi(false)} />}

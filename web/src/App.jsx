@@ -7,21 +7,23 @@ import Guide from './screens/Guide.jsx'
 import Sheet from './screens/Sheet.jsx'
 import Check from './screens/Check.jsx'
 import { SAMPLE_ROWS } from './sample.js'
-import Build from './screens/Build.jsx'
+import Export from './screens/Export.jsx'
+import Learn from './screens/Learn.jsx'
+import './screens/learn.css'
 import { clearProject } from './recstore.js'
 
 /* 탭 정의 (기능정의서/UI 설계서 기준) */
 const TABS = [
   { id: 'HOME', label: '홈', icon: 'home' },
   { id: 'SHEET', label: '문장표', icon: 'sheet' },
-  { id: 'CHECK', label: '검수', icon: 'check' },
-  { id: 'BUILD', label: '제작', icon: 'build' },
-  { id: 'OUTPUTS', label: '보관함', icon: 'box' },
+  { id: 'LEARN', label: '학습', icon: 'mic' },
+  { id: 'STATS', label: '기록', icon: 'chart' },
+  { id: 'EXPORT', label: '내보내기', icon: 'box' },
 ]
 
 /* 아직 안 만든 탭: 어느 단계에서 채워지는지 정직하게 표시 */
 const PLANNED = {
-  OUTPUTS: ['보관함', '8단계', '챕터 MP3 플레이어 · 목차 · 교재 PDF · 상품 설명'],
+  STATS: ['기록', '9단계', '문장별 연습 횟수 · 최고 점수 · 어려운 문장 다시 연습 · 오늘 연습 수'],
 }
 function Planned({ id, project, onNew }) {
   const [title, step, desc] = PLANNED[id]
@@ -66,13 +68,13 @@ export default function App() {
   // 문장이 바뀌면 상태를 문장표 준비됨/초안으로 되돌림 (검수는 다시 해야 함)
   const setSentences = (list) => commit(projects.map(p => p.id !== currentId ? p :
     { ...p, sentences: list, status: list.length ? 'sheet_ready' : 'draft', updatedAt: new Date().toISOString() }))
-  const loadSample = () => { if (setSentences(SAMPLE_ROWS.map(r => ({ ...r })))) notify('예시 6문장을 넣었어요 · 검수 탭에서 확인') }
+  const loadSample = () => { if (setSentences(SAMPLE_ROWS.map(r => ({ ...r })))) notify('예시 6문장을 넣었어요') }
   // 검수 결과 저장: 오류 없으면 통과, 있으면 오류 상태 (제작 막힘)
   const setCheck = (problems) => commit(projects.map(p => p.id !== currentId ? p :
     { ...p, status: problems.length ? 'check_failed' : 'check_passed', check: { at: new Date().toISOString(), problems }, updatedAt: new Date().toISOString() }))
   // 이어서 제작: 진행 상태에 맞는 탭으로 이동
-  const NEXT_TAB = { draft: 'SHEET', sheet_ready: 'CHECK', checking: 'CHECK', check_failed: 'CHECK', check_passed: 'CHECK', building: 'BUILD', failed: 'BUILD', completed: 'OUTPUTS' }
-  const open = (id) => { setCurrentId(id); go(NEXT_TAB[find(projects, id)?.status] || 'SHEET') }
+  // 이어서: 문장이 있으면 학습, 없으면 문장표
+  const open = (id) => { setCurrentId(id); go(find(projects, id)?.sentences?.length ? 'LEARN' : 'SHEET') }
   const remove = (id) => {
     if (commit(projects.filter(p => p.id !== id))) {
       if (id === currentId) setCurrentId(null)
@@ -87,9 +89,9 @@ export default function App() {
   else if (tab === 'HOME') body = <Home projects={projects} onNew={() => setView('new')} onOpen={open} onDelete={remove} />
   else if (tab === 'SHEET') body = <Sheet project={current} onChange={setSentences} notify={notify} onNew={() => { setTab('HOME'); setView('new') }}
     focusIdx={focusIdx} onFocused={() => setFocusIdx(null)} onSample={loadSample} />
-  else if (tab === 'CHECK') body = <Check project={current} onResult={setCheck} onFix={(i) => { setFocusIdx(i); go('SHEET') }}
-    goSheet={() => go('SHEET')} goBuild={() => go('BUILD')} onNew={() => { setTab('HOME'); setView('new') }} onSample={loadSample} />
-  else if (tab === 'BUILD') body = <Build project={current} notify={notify} goCheck={() => go('CHECK')} onNew={() => { setTab('HOME'); setView('new') }} />
+  else if (tab === 'LEARN') body = <Learn project={current} onNew={() => { setTab('HOME'); setView('new') }} onSample={loadSample} goSheet={() => go('SHEET')} />
+  else if (tab === 'EXPORT') body = <Export project={current} notify={notify} onResult={setCheck} onFix={(i) => { setFocusIdx(i); go('SHEET') }}
+    goSheet={() => go('SHEET')} onNew={() => { setTab('HOME'); setView('new') }} onSample={loadSample} />
   else body = <Planned id={tab} project={current} onNew={() => { setTab('HOME'); setView('new') }} />
 
   return (

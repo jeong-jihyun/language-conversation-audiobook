@@ -72,8 +72,8 @@ export default function Record({ project, back, notify, onCount }) {
   return (
     <section className="screen" aria-labelledby="rec-title">
       <div className="subbar">
-        <button className="icon-btn" onClick={back} aria-label="제작으로 돌아가기"><Icon name="back" /></button>
-        <h1 id="rec-title" className="subbar-title">문장 녹음</h1>
+        <button className="icon-btn" onClick={back} aria-label="만들기로 돌아가기"><Icon name="back" /></button>
+        <h1 id="rec-title" className="subbar-title">원어민 녹음 파일</h1>
         <span style={{ width: 44 }} />
       </div>
 
@@ -111,7 +111,7 @@ export default function Record({ project, back, notify, onCount }) {
             </li>)
         })}
       </ul>
-      <p className="caption" style={{ textAlign: 'center', marginTop: 14 }}>조용한 곳에서 폰을 입에서 한 뼘 정도 떨어뜨려 녹음하세요</p>
+      <p className="caption" style={{ textAlign: 'center', marginTop: 14 }}>판매용 MP3에 들어갈 원어민(성우) 음성이에요. 내 발음 연습은 학습 탭에서 하세요.</p>
     </section>
   )
 }
