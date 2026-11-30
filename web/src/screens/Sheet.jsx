@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../icons.jsx'
 import { LANGS, LEVELS, TOPICS, find } from '../store.js'
 import { parseCSV, toCSV, nextNo } from '../csv.js'
@@ -102,9 +102,16 @@ function AiSheet({ project, hasRows, onDone, onClose }) {
   )
 }
 
-export default function Sheet({ project, onChange, notify, onNew }) {
+export default function Sheet({ project, onChange, notify, onNew, focusIdx, onFocused }) {
   const fileRef = useRef(null)
   const [edit, setEdit] = useState(null)
+  // 검수 화면에서 '고칠 곳'을 누르면 그 문장의 수정 시트를 바로 연다
+  useEffect(() => {
+    if (focusIdx == null || !project) return
+    const r = project.sentences[focusIdx]
+    if (r) setEdit({ speaker: '', pronunciation: '', ...r, _idx: focusIdx })
+    onFocused()
+  }, [focusIdx])   // eslint-disable-line react-hooks/exhaustive-deps
   const [ai, setAi] = useState(false)
   const [pending, setPending] = useState(null) // CSV 가져오기: 바꾸기/붙이기 선택 대기
 

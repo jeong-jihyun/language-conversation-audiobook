@@ -1,0 +1,10 @@
+.verdict { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+.verdict-ic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; flex: none; }
+.verdict.ok .verdict-ic { background: #E3F4EC; color: var(--success); }
+.verdict.bad .verdict-ic { background: #FBE7E6; color: var(--danger); }
+.verdict.bad { border: 1px solid #F3CFCC; }
+.prob { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--border); background: none; cursor: pointer; }
+.plist li:last-child .prob { border-bottom: 0; }
+.prob-line { flex: none; min-width: 44px; padding: 4px 8px; border-radius: 8px; background: #FBE7E6; color: var(--danger); font-weight: 800; font-size: 13px; text-align: center; }
+.prob-msg { display: block; font-weight: 600; font-size: 14px; }
+.rules ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.8; }

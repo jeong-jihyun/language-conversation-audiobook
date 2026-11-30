@@ -5,6 +5,7 @@ import Home from './screens/Home.jsx'
 import NewProject from './screens/NewProject.jsx'
 import Guide from './screens/Guide.jsx'
 import Sheet from './screens/Sheet.jsx'
+import Check from './screens/Check.jsx'
 
 /* 탭 정의 (기능정의서/UI 설계서 기준) */
 const TABS = [
@@ -17,7 +18,6 @@ const TABS = [
 
 /* 아직 안 만든 탭: 어느 단계에서 채워지는지 정직하게 표시 */
 const PLANNED = {
-  CHECK: ['검수', '4단계', '행 번호별 오류 목록, 오류가 있으면 제작을 막아요'],
   BUILD: ['제작', '6~7단계', '녹음 · 음성 공급자 · 간격 설정 · 진행 상태 표시'],
   OUTPUTS: ['보관함', '8단계', '챕터 MP3 플레이어 · 목차 · 교재 PDF · 상품 설명'],
 }
@@ -46,6 +46,7 @@ export default function App() {
   const [projects, setProjects] = useState(loadProjects)
   const [currentId, setCurrentId] = useState(() => loadProjects()[0]?.id ?? null)
   const [toast, setToast] = useState('')
+  const [focusIdx, setFocusIdx] = useState(null)   // 검수 → 문장표로 넘어가 바로 열 행
   const current = find(projects, currentId)
 
   const notify = (msg) => { setToast(msg); clearTimeout(window.__t); window.__t = setTimeout(() => setToast(''), 3200) }
@@ -63,7 +64,12 @@ export default function App() {
   // 문장이 바뀌면 상태를 문장표 준비됨/초안으로 되돌림 (검수는 다시 해야 함)
   const setSentences = (list) => commit(projects.map(p => p.id !== currentId ? p :
     { ...p, sentences: list, status: list.length ? 'sheet_ready' : 'draft', updatedAt: new Date().toISOString() }))
-  const open = (id) => { setCurrentId(id); go('SHEET') }
+  // 검수 결과 저장: 오류 없으면 통과, 있으면 오류 상태 (제작 막힘)
+  const setCheck = (problems) => commit(projects.map(p => p.id !== currentId ? p :
+    { ...p, status: problems.length ? 'check_failed' : 'check_passed', check: { at: new Date().toISOString(), problems }, updatedAt: new Date().toISOString() }))
+  // 이어서 제작: 진행 상태에 맞는 탭으로 이동
+  const NEXT_TAB = { draft: 'SHEET', sheet_ready: 'CHECK', checking: 'CHECK', check_failed: 'CHECK', check_passed: 'CHECK', building: 'BUILD', failed: 'BUILD', completed: 'OUTPUTS' }
+  const open = (id) => { setCurrentId(id); go(NEXT_TAB[find(projects, id)?.status] || 'SHEET') }
   const remove = (id) => {
     if (commit(projects.filter(p => p.id !== id))) {
       if (id === currentId) setCurrentId(null)
@@ -75,7 +81,10 @@ export default function App() {
   if (view === 'guide') body = <Guide back={() => setView(null)} />
   else if (view === 'new') body = <NewProject onCancel={() => setView(null)} onCreate={create} />
   else if (tab === 'HOME') body = <Home projects={projects} onNew={() => setView('new')} onOpen={open} onDelete={remove} />
-  else if (tab === 'SHEET') body = <Sheet project={current} onChange={setSentences} notify={notify} onNew={() => { setTab('HOME'); setView('new') }} />
+  else if (tab === 'SHEET') body = <Sheet project={current} onChange={setSentences} notify={notify} onNew={() => { setTab('HOME'); setView('new') }}
+    focusIdx={focusIdx} onFocused={() => setFocusIdx(null)} />
+  else if (tab === 'CHECK') body = <Check project={current} onResult={setCheck} onFix={(i) => { setFocusIdx(i); go('SHEET') }}
+    goSheet={() => go('SHEET')} goBuild={() => go('BUILD')} onNew={() => { setTab('HOME'); setView('new') }} />
   else body = <Planned id={tab} project={current} onNew={() => { setTab('HOME'); setView('new') }} />
 
   return (

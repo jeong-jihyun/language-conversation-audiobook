@@ -1,5 +1,5 @@
 /* ---------- 3단계: 문장표 ---------- */
-.app .toast { white-space: pre-line; text-align: center; bottom: auto; top: calc(env(safe-area-inset-top) + 14px); box-shadow: 0 10px 30px rgba(30,27,58,.25); }
+.app .toast { white-space: pre-line; text-align: center; bottom: auto; top: calc(env(safe-area-inset-top) + 72px); box-shadow: 0 10px 30px rgba(30,27,58,.25); }
 .ai-card { width: 100%; display: flex; align-items: center; gap: 12px; margin: 14px 0 10px; padding: 14px 16px; border: 0; border-radius: var(--radius-md);
   background: linear-gradient(135deg, #F1EAFF, #E6DBFF); color: var(--ink); cursor: pointer; font-size: 15px; }
 .ai-ic { width: 44px; height: 44px; border-radius: 14px; background: #fff; color: var(--brand); display: grid; place-items: center; flex: none; }
