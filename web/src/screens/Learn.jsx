@@ -5,7 +5,8 @@ import { canSpeak, loadVoices, voicesFor, speak, stopSpeak, estimateSec } from '
 import { useRecorder } from '../useRecorder.js'
 import { putRec, getRec } from '../recstore.js'
 import { VOICES, voiceForSpeaker, ttsUrl, SAMPLE_TEXT } from '../voices.js'
-import { useListen, canListen } from '../useListen.js'
+import { useListen } from '../useListen.js'
+import { recordWav } from '../wavRecorder.js'
 import { bestOf, scoreLabel, saveScore, loadScores } from '../score.js'
 import './learn.css'
 
@@ -28,9 +29,12 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
   const [showMeaning, setShowMeaning] = useState(true)
   const [setOpen, setSetOpen] = useState(false)
   const [aiFail, setAiFail] = useState(false)   // AI 성우가 안 돼서 폰 음성으로 바꿨는지
+  const [switched, setSwitched] = useState(false) // 받아쓰기 멈춤 → AI 채점으로 바꿨는지
   const rec = useRecorder()
   const ear = useListen()
   const [result, setResult] = useState(null)   // 발음 점수 결과 { score, words, heard }
+  const [aiRec, setAiRec] = useState(null)      // AI 채점 녹음 중 { sec, max } | 'wait'
+  const aiStop = useRef({ stopped: false })
   const [best, setBest] = useState(null)
   const audio = useRef(null)
   const cancelled = useRef(false)
@@ -128,16 +132,41 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
   const both = async () => { stopAll(); cancelled.current = false; setPhase('native'); await playNative(); if (cancelled.current) return; await new Promise(r => setTimeout(r, 300)); setPhase('mine'); await playMine(); if (!cancelled.current) setPhase('compare') }
   const onlyMine = async () => { stopAll(); cancelled.current = false; setPhase('mine'); await playMine(); if (!cancelled.current) setPhase('compare') }
 
-  // 발음 점수: 받아쓰기 → 원래 문장과 비교 → 최고 점수 저장
-  const scoreIt = async () => {
-    if (ear.state === 'listening') return ear.stop()
-    stopAll(); cancelled.current = false; setResult(null); setPhase('score')
-    const cands = await ear.listen(lang)
-    setPhase('idle')
-    if (!cands) return
+  // 발음 점수: 폰 받아쓰기 → (멈추거나 지원 안 하면) AI 받아쓰기로 자동 전환 → 원래 문장과 비교 → 최고 점수 저장
+  const scoreMode = pref.scoreMode || 'device'
+  const finishScore = (cands) => {
     const r = bestOf(row.text, cands, lang)
-    setResult(r)
-    setBest(saveScore(project.id, row.no, r.score).best)
+    setResult(r); setBest(saveScore(project.id, row.no, r.score).best)
+  }
+  const scoreByAi = async (again) => {
+    setPhase('score'); aiStop.current = { stopped: false }
+    const max = (lastDur.current || estimateSec(row.text)) + 2.5
+    let wav
+    try { wav = await recordWav({ maxSec: max, signal: aiStop.current, onTick: (sec) => setAiRec({ sec, max }) }) }
+    catch { setAiRec(null); setPhase('idle'); return rec.setErr('마이크 권한이 필요해요. 주소창 옆 자물쇠 → 마이크 → 허용으로 바꿔 주세요.') }
+    setAiRec('wait')
+    try {
+      const r = await fetch(`/api/transcribe?lang=${lang}`, { method: 'POST', headers: { 'content-type': 'audio/wav' }, body: wav })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(d.message || `오류 ${r.status}`)
+      if (!d.text) throw new Error('말소리가 들리지 않았어요. 다시 눌러 또렷하게 말해 주세요.')
+      finishScore([d.text])
+    } catch (e) { rec.setErr(e.message === 'Failed to fetch' ? '인터넷 연결을 확인해 주세요.' : e.message) }
+    finally { setAiRec(null); setPhase('idle'); setSwitched(false) }
+    if (again) rec.setErr('')
+  }
+  const scoreIt = async () => {
+    if (phase === 'score') { if (aiRec && aiRec !== 'wait') aiStop.current.stopped = true; else ear.stop(); return }
+    stopAll(); cancelled.current = false; setResult(null); rec.setErr('')
+    if (scoreMode === 'ai') return scoreByAi()
+    setPhase('score')
+    const cands = await ear.listen(lang, estimateSec(row.text) + 6)
+    if (cands === 'HANG') {   // 이 폰은 받아쓰기가 응답하지 않음 → 앞으로 AI 채점
+      updPref({ scoreMode: 'ai' }); setSwitched(true)
+      return scoreByAi(true)
+    }
+    setPhase('idle')
+    if (cands) finishScore(cands)
   }
   const idx = list.indexOf(row)
   const go = (d) => setI(Math.max(0, Math.min(list.length - 1, idx + d)))
@@ -214,7 +243,11 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
             <span className="count-bar"><span style={{ width: `${Math.min(100, rec.sec / recMax * 100)}%` }} /></span>
           </>}
           {phase === 'mine' && <><span className="wave mine" aria-hidden="true"><i /><i /><i /><i /></span> 내 녹음 듣는 중…</>}
-          {phase === 'score' && <><span className="rec-dot" aria-hidden="true" /> 듣고 있어요 · 문장을 말해 보세요{ear.interim && <span className="interim">“{ear.interim}”</span>}</>}
+          {phase === 'score' && aiRec === 'wait' && <><span className="wave" aria-hidden="true"><i /><i /><i /><i /></span> AI가 받아쓰는 중…</>}
+          {phase === 'score' && aiRec && aiRec !== 'wait' && <>
+            <span className="rec-dot" aria-hidden="true" /> {switched ? '이 폰은 받아쓰기가 멈춰서 AI가 들어요 · 다시 말해 주세요' : '말해 보세요 · AI가 들어요'}
+            <span className="count-bar"><span style={{ width: `${Math.min(100, aiRec.sec / aiRec.max * 100)}%` }} /></span></>}
+          {phase === 'score' && !aiRec && <><span className="rec-dot" aria-hidden="true" /> 듣고 있어요 · 문장을 말해 보세요{ear.interim && <span className="interim">“{ear.interim}”</span>}</>}
           {phase === 'compare' && <>비교해 들어 보세요 · 다시 하려면 '따라 말하기'</>}
           {phase === 'idle' && <>{mine ? '지난 녹음이 있어요 · 비교해 들어 보세요' : "'따라 말하기'를 누르면 듣고 → 바로 녹음돼요"}</>}
         </div>
@@ -227,10 +260,10 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
           <button className="tool" onClick={onlyMine} disabled={busy || !mine}><span className="tri dark" aria-hidden="true" />내 녹음</button>
           <button className="tool" onClick={both} disabled={busy || !mine}>⇄ 번갈아</button>
         </div>
-        <button className={`btn btn-block score-btn ${phase === 'score' ? 'on' : ''}`} onClick={scoreIt} disabled={busy && phase !== 'score'}>
-          {phase === 'score' ? '■ 말하기 끝' : <>🎯 발음 점수{best != null && <span className="best num">최고 {best}점</span>}</>}
+        <button className={`btn btn-block score-btn ${phase === 'score' ? 'on' : ''}`} onClick={scoreIt} disabled={(busy && phase !== 'score') || aiRec === 'wait'}>
+          {phase === 'score' ? (aiRec === 'wait' ? '채점 중…' : '■ 말하기 끝') : <>🎯 발음 점수{best != null && <span className="best num">최고 {best}점</span>}</>}
         </button>
-        {!canListen() && <p className="caption" style={{ margin: '6px 0 0' }}>이 브라우저는 받아쓰기를 지원하지 않아 점수를 낼 수 없어요 (안드로이드 크롬 권장)</p>}
+        {scoreMode === 'ai' && <p className="caption" style={{ margin: '6px 0 0' }}>이 폰은 AI가 받아써서 채점해요 (2~4초 걸려요) · <button type="button" className="link-btn" onClick={() => { updPref({ scoreMode: 'device' }); setSwitched(false) }}>폰 받아쓰기로 다시 시도</button></p>}
         {result && (
           <div className="score-box" role="status">
             <div className="row" style={{ justifyContent: 'space-between' }}>

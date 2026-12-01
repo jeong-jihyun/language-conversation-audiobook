@@ -46,3 +46,5 @@
 .score-words { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 8px 0; font-size: 16px; font-weight: 600; }
 .w-ok { color: var(--success); }
 .w-miss { color: var(--danger); text-decoration: underline wavy rgba(194,65,59,.5); text-underline-offset: 3px; }
+.link-btn { border: 0; background: none; padding: 0; color: var(--brand-dark); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; min-height: 32px; }
+.stage.score { background: #FBE7E6; color: var(--danger); }
