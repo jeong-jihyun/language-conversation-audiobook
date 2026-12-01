@@ -7,7 +7,7 @@ import { putRec, getRec } from '../recstore.js'
 import { VOICES, voiceForSpeaker, ttsUrl, SAMPLE_TEXT } from '../voices.js'
 import { useListen } from '../useListen.js'
 import { recordWav } from '../wavRecorder.js'
-import { bestOf, scoreLabel, saveScore, loadScores } from '../score.js'
+import { bestOf, scoreLabel, saveScore, loadScores, logFollow, HARD } from '../score.js'
 import './learn.css'
 
 const PREF = 'lingobook.learn.v1'
@@ -15,10 +15,12 @@ const loadPref = () => { try { return JSON.parse(localStorage.getItem(PREF) || '
 const savePref = (p) => { try { localStorage.setItem(PREF, JSON.stringify(p)) } catch { /* */ } }
 // 학습자 녹음은 제작용 녹음과 섞이지 않게 따로 저장
 const meKey = (pid) => `${pid}#me`
+export const HARD_CHIP = '★ 어려운 문장'
 const NO_VOICE = '이 폰에서 원어민 음성을 재생하지 못했어요. 오른쪽 위 설정에서 목소리를 확인하거나, 폰 설정에서 해당 언어 음성을 내려받아 주세요.'
 
 // 7단계: 듣고 따라 말하기 — ▶ 원어민(폰 내장 음성) → 따라 말할 시간(자동 녹음) → 원어민·내 녹음 비교 듣기
-export default function Learn({ project, onNew, onSample, goSheet }) {
+// 9단계: 뜻 보고 말하기(문장을 가리고 뜻만 보고 말함) · 어려운 문장 복습
+export default function Learn({ project, onNew, onSample, goSheet, start }) {
   const rows = project?.sentences ?? []
   const [i, setI] = useState(0)
   const [chap, setChap] = useState('전체')
@@ -36,6 +38,9 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
   const [aiRec, setAiRec] = useState(null)      // AI 채점 녹음 중 { sec, max } | 'wait'
   const aiStop = useRef({ stopped: false })
   const [best, setBest] = useState(null)
+  const [revealed, setRevealed] = useState(false) // 뜻 보고 말하기: 정답 문장을 보여 줬는지
+  const [hardNos, setHardNos] = useState([])      // 복습 시작 때의 어려운 문장 번호 (연습 중 목록이 바뀌지 않게 고정)
+  const pendingNo = useRef(null)
   const audio = useRef(null)
   const cancelled = useRef(false)
   const lastDur = useRef(0)
@@ -51,18 +56,29 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
   const tone = pref.tone || 0
   const speakers = [...new Set(rows.map(r => r.speaker).filter(Boolean))]
 
+  const practice = pref.practice || 'follow'          // follow: 듣고 따라 말하기 | recall: 뜻 보고 말하기
+  const recall = practice === 'recall'
+  const hardNow = () => { const s = loadScores()[project?.id] || {}; return rows.filter(r => s[r.no]?.tries && s[r.no].best < HARD).map(r => r.no) }
   const chapters = ['전체', ...new Set(rows.map(r => r.situation).filter(Boolean))]
-  const list = chap === '전체' ? rows : rows.filter(r => r.situation === chap)
+  if (chap === HARD_CHIP || hardNow().length) chapters.push(HARD_CHIP)
+  const list = chap === '전체' ? rows : chap === HARD_CHIP ? rows.filter(r => hardNos.includes(r.no)) : rows.filter(r => r.situation === chap)
   const row = list[Math.min(i, Math.max(0, list.length - 1))]
 
   useEffect(() => { loadVoices().then(setVoices) }, [])
-  useEffect(() => { setI(0) }, [chap, project?.id])
+  const pickChap = (c) => { if (c === HARD_CHIP) setHardNos(hardNow()); setChap(c) }
+  // 기록 탭에서 넘어올 때: 어려운 문장 복습 또는 특정 문장 바로 열기
+  useEffect(() => { if (start) { pendingNo.current = start.no ?? null; pickChap(start.chap || '전체') } }, [start?.n])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const no = pendingNo.current; pendingNo.current = null
+    const l = chap === '전체' ? rows : chap === HARD_CHIP ? rows.filter(r => hardNos.includes(r.no)) : rows.filter(r => r.situation === chap)
+    setI(no != null ? Math.max(0, l.findIndex(r => r.no === no)) : 0)
+  }, [chap, hardNos, project?.id])   // eslint-disable-line react-hooks/exhaustive-deps
   // 문장이 바뀌면 진행 중이던 재생·녹음을 멈추고 내 녹음을 불러옴
   useEffect(() => {
-    stopAll(); setPhase('idle'); setMine(null); setResult(null)
+    stopAll(); setPhase('idle'); setMine(null); setResult(null); setRevealed(false)
     if (project && row) setBest(loadScores()[project.id]?.[row.no]?.best ?? null)
     if (project && row) getRec(meKey(project.id), row.no).then(r => setMine(r?.blob || null)).catch(() => {})
-  }, [project?.id, row?.no])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [project?.id, row?.no, practice])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => stopAll(), [])   // eslint-disable-line react-hooks/exhaustive-deps
 
   function stopAll() { cancelled.current = true; stopSpeak(); audio.current?.pause(); rec.stop(); ear.stop() }
@@ -123,7 +139,7 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
     if (!ok0) { setPhase('idle'); return rec.setErr(NO_VOICE) }
     setPhase('follow')
     const ok = await rec.start((lastDur.current || estimateSec(row.text) / Math.min(rate, 1)) + 1.5, async (blob) => {
-      setMine(blob); setPhase('compare')
+      setMine(blob); setPhase('compare'); logFollow(project.id, row.no)
       try { await putRec(meKey(project.id), row.no, blob) } catch { /* 저장 실패해도 이번 비교는 가능 */ }
     })
     if (!ok) setPhase('idle')
@@ -136,7 +152,7 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
   const scoreMode = pref.scoreMode || 'device'
   const finishScore = (cands) => {
     const r = bestOf(row.text, cands, lang)
-    setResult(r); setBest(saveScore(project.id, row.no, r.score).best)
+    setResult(r); setBest(saveScore(project.id, row.no, r.score, recall).best); setRevealed(true)
   }
   const scoreByAi = async (again) => {
     setPhase('score'); aiStop.current = { stopped: false }
@@ -170,6 +186,7 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
   }
   const idx = list.indexOf(row)
   const go = (d) => setI(Math.max(0, Math.min(list.length - 1, idx + d)))
+  const reveal = () => { setRevealed(true); listen() }
   const busy = phase === 'native' || phase === 'follow' || phase === 'mine' || phase === 'score'
   const recMax = (lastDur.current || estimateSec(row.text) / Math.min(rate, 1)) + 1.5
 
@@ -221,8 +238,14 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
       {!canSpeak() && <p className="caption warn-line">이 브라우저는 음성 읽기를 지원하지 않아요. 크롬이나 사파리에서 열어 주세요.</p>}
 
       <div className="chips-scroll" style={{ marginTop: 10 }}>
-        {chapters.map(c => <button key={c} type="button" className="choice-pill sm" aria-pressed={chap === c} onClick={() => setChap(c)}>{c}</button>)}
+        {chapters.map(c => <button key={c} type="button" className="choice-pill sm" aria-pressed={chap === c} onClick={() => pickChap(c)}>{c}</button>)}
       </div>
+
+      <div className="seg seg2 practice-seg" role="group" aria-label="연습 방법">
+        <button type="button" className="choice-pill sm" aria-pressed={!recall} onClick={() => updPref({ practice: 'follow' })}>🎧 따라 말하기</button>
+        <button type="button" className="choice-pill sm" aria-pressed={recall} onClick={() => updPref({ practice: 'recall' })}>💭 뜻 보고 말하기</button>
+      </div>
+      {chap === HARD_CHIP && <p className="caption" style={{ margin: '0 0 8px' }}>최고 점수 {HARD}점 미만인 문장만 모았어요 · {HARD}점 넘기면 다음 복습부터 빠져요</p>}
 
       <div className="learn-card card">
         <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -230,11 +253,20 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
           <span className="caption num">{idx + 1} / {list.length}</span>
         </div>
         <div className="progress" style={{ height: 4, margin: '8px 0 14px' }}><span style={{ width: `${(idx + 1) / list.length * 100}%` }} /></div>
-        <p className="learn-text" lang={lang}>{row.text}</p>
-        {row.pronunciation && <p className="caption" style={{ margin: '4px 0 0' }}>{row.pronunciation}</p>}
-        <button className="meaning-toggle" onClick={() => setShowMeaning(!showMeaning)} aria-pressed={showMeaning}>
-          {showMeaning ? row.meaning : '뜻 보기'}
-        </button>
+        {recall ? <>
+          <p className="recall-label caption">이 뜻을 {find(LANGS, lang)?.label}로 말해 보세요</p>
+          <p className="recall-meaning">{row.meaning || '(뜻이 비어 있어요 · 문장표에서 뜻을 채워 주세요)'}</p>
+          {revealed
+            ? <div className="recall-answer"><p className="learn-text" lang={lang}>{row.text}</p>
+                {row.pronunciation && <p className="caption" style={{ margin: '4px 0 0' }}>{row.pronunciation}</p>}</div>
+            : <button type="button" className="recall-hidden" onClick={() => setRevealed(true)} aria-label="정답 문장 보기">정답은 말한 뒤에 보여요 · 눌러서 먼저 보기</button>}
+        </> : <>
+          <p className="learn-text" lang={lang}>{row.text}</p>
+          {row.pronunciation && <p className="caption" style={{ margin: '4px 0 0' }}>{row.pronunciation}</p>}
+          <button className="meaning-toggle" onClick={() => setShowMeaning(!showMeaning)} aria-pressed={showMeaning}>
+            {showMeaning ? row.meaning : '뜻 보기'}
+          </button>
+        </>}
 
         <div className={`stage ${phase}`} role="status" aria-live="polite">
           {phase === 'native' && <><span className="wave" aria-hidden="true"><i /><i /><i /><i /></span> 원어민 음성 듣는 중…</>}
@@ -249,9 +281,11 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
             <span className="count-bar"><span style={{ width: `${Math.min(100, aiRec.sec / aiRec.max * 100)}%` }} /></span></>}
           {phase === 'score' && !aiRec && <><span className="rec-dot" aria-hidden="true" /> 듣고 있어요 · 문장을 말해 보세요{ear.interim && <span className="interim">“{ear.interim}”</span>}</>}
           {phase === 'compare' && <>비교해 들어 보세요 · 다시 하려면 '따라 말하기'</>}
-          {phase === 'idle' && <>{mine ? '지난 녹음이 있어요 · 비교해 들어 보세요' : "'따라 말하기'를 누르면 듣고 → 바로 녹음돼요"}</>}
+          {phase === 'idle' && recall && <>{result ? '정답과 원어민 음성을 확인해 보세요' : "뜻을 보고 떠올린 다음 '말해 보기'를 누르세요"}</>}
+          {phase === 'idle' && !recall && <>{mine ? '지난 녹음이 있어요 · 비교해 들어 보세요' : "'따라 말하기'를 누르면 듣고 → 바로 녹음돼요"}</>}
         </div>
 
+        {!recall && <>
         <button className="btn btn-primary btn-block" onClick={phase === 'follow' ? rec.stop : follow} disabled={phase === 'native' || phase === 'mine'}>
           {phase === 'follow' ? '■ 녹음 끝내기' : <><Icon name="mic" size={18} /> 따라 말하기</>}
         </button>
@@ -259,10 +293,14 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
           <button className="tool" onClick={listen} disabled={busy}><span className="tri dark" aria-hidden="true" />원어민</button>
           <button className="tool" onClick={onlyMine} disabled={busy || !mine}><span className="tri dark" aria-hidden="true" />내 녹음</button>
           <button className="tool" onClick={both} disabled={busy || !mine}>⇄ 번갈아</button>
-        </div>
-        <button className={`btn btn-block score-btn ${phase === 'score' ? 'on' : ''}`} onClick={scoreIt} disabled={(busy && phase !== 'score') || aiRec === 'wait'}>
-          {phase === 'score' ? (aiRec === 'wait' ? '채점 중…' : '■ 말하기 끝') : <>🎯 발음 점수{best != null && <span className="best num">최고 {best}점</span>}</>}
+        </div></>}
+        <button className={`btn btn-block score-btn ${recall ? 'primary-like' : ''} ${phase === 'score' ? 'on' : ''}`} onClick={scoreIt} disabled={(busy && phase !== 'score') || aiRec === 'wait'}>
+          {phase === 'score' ? (aiRec === 'wait' ? '채점 중…' : '■ 말하기 끝') : <>{recall ? '🎯 말해 보기' : '🎯 발음 점수'}{best != null && <span className="best num">최고 {best}점</span>}</>}
         </button>
+        {recall && <div className="learn-btns two">
+          <button className="tool" onClick={reveal} disabled={busy}><span className="tri dark" aria-hidden="true" />{revealed ? '원어민 다시 듣기' : '정답 듣기'}</button>
+          <button className="tool" onClick={() => setRevealed(!revealed)} disabled={busy}>{revealed ? '정답 가리기' : '정답 보기'}</button>
+        </div>}
         {scoreMode === 'ai' && <p className="caption" style={{ margin: '6px 0 0' }}>이 폰은 AI가 받아써서 채점해요 (2~4초 걸려요) · <button type="button" className="link-btn" onClick={() => { updPref({ scoreMode: 'device' }); setSwitched(false) }}>폰 받아쓰기로 다시 시도</button></p>}
         {result && (
           <div className="score-box" role="status">

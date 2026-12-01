@@ -9,6 +9,8 @@ import Check from './screens/Check.jsx'
 import { SAMPLE_ROWS } from './sample.js'
 import Export from './screens/Export.jsx'
 import Learn from './screens/Learn.jsx'
+import Stats from './screens/Stats.jsx'
+import { clearScores } from './score.js'
 import './screens/learn.css'
 import { clearProject } from './recstore.js'
 
@@ -22,9 +24,7 @@ const TABS = [
 ]
 
 /* 아직 안 만든 탭: 어느 단계에서 채워지는지 정직하게 표시 */
-const PLANNED = {
-  STATS: ['기록', '9단계', '문장별 연습 횟수 · 최고 점수 · 어려운 문장 다시 연습 · 오늘 연습 수'],
-}
+const PLANNED = {}
 function Planned({ id, project, onNew }) {
   const [title, step, desc] = PLANNED[id]
   const tab = TABS.find(t => t.id === id)
@@ -51,6 +51,7 @@ export default function App() {
   const [currentId, setCurrentId] = useState(() => loadProjects()[0]?.id ?? null)
   const [toast, setToast] = useState('')
   const [focusIdx, setFocusIdx] = useState(null)   // 검수 → 문장표로 넘어가 바로 열 행
+  const [learnStart, setLearnStart] = useState(null) // 기록 → 학습으로 넘어갈 때 열 문장·복습 목록
   const current = find(projects, currentId)
 
   const notify = (msg) => { setToast(msg); clearTimeout(window.__t); window.__t = setTimeout(() => setToast(''), 3200) }
@@ -79,6 +80,7 @@ export default function App() {
     if (commit(projects.filter(p => p.id !== id))) {
       if (id === currentId) setCurrentId(null)
       clearProject(id).catch(() => {})   // 그 프로젝트 녹음도 함께 지움
+      clearScores(id)                     // 연습 기록도 함께 지움
       notify('삭제했어요')
     }
   }
@@ -89,7 +91,9 @@ export default function App() {
   else if (tab === 'HOME') body = <Home projects={projects} onNew={() => setView('new')} onOpen={open} onDelete={remove} />
   else if (tab === 'SHEET') body = <Sheet project={current} onChange={setSentences} notify={notify} onNew={() => { setTab('HOME'); setView('new') }}
     focusIdx={focusIdx} onFocused={() => setFocusIdx(null)} onSample={loadSample} />
-  else if (tab === 'LEARN') body = <Learn project={current} onNew={() => { setTab('HOME'); setView('new') }} onSample={loadSample} goSheet={() => go('SHEET')} />
+  else if (tab === 'LEARN') body = <Learn project={current} onNew={() => { setTab('HOME'); setView('new') }} onSample={loadSample} goSheet={() => go('SHEET')} start={learnStart} />
+  else if (tab === 'STATS') body = <Stats project={current} onNew={() => { setTab('HOME'); setView('new') }} onSample={loadSample}
+    goLearn={(st) => { setLearnStart({ ...st, n: Date.now() }); go('LEARN') }} />
   else if (tab === 'EXPORT') body = <Export project={current} notify={notify} onResult={setCheck} onFix={(i) => { setFocusIdx(i); go('SHEET') }}
     goSheet={() => go('SHEET')} onNew={() => { setTab('HOME'); setView('new') }} onSample={loadSample} />
   else body = <Planned id={tab} project={current} onNew={() => { setTab('HOME'); setView('new') }} />
@@ -112,7 +116,7 @@ export default function App() {
 
       <nav className="nav" aria-label="주요 메뉴">
         {TABS.map(t => (
-          <button key={t.id} aria-current={!view && tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+          <button key={t.id} aria-current={!view && tab === t.id ? 'page' : undefined} onClick={() => { setLearnStart(null); go(t.id) }}>
             <span className="nav-ic"><Icon name={t.icon} /></span>{t.label}
           </button>
         ))}

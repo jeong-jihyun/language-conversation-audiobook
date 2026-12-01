@@ -1,0 +1,18 @@
+/* 9단계: 기록 탭 */
+.stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.stat-tile { min-width: 0; padding: 12px 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+.stat-tile b { font-size: 24px; font-weight: 800; color: var(--brand-dark); line-height: 1.1; }
+.stat-tile small { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 2px; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; }
+.wk { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.wk-n { font-size: 11px; color: var(--muted); min-height: 14px; }
+.wk-bar { width: 100%; max-width: 26px; height: 72px; border-radius: 8px; background: var(--canvas); display: flex; align-items: flex-end; overflow: hidden; }
+.wk-bar > span { display: block; width: 100%; background: #CDBDF5; border-radius: 8px 8px 0 0; }
+.wk.today .wk-bar > span { background: var(--brand); }
+.wk.today .caption { color: var(--brand-dark); font-weight: 700; }
+.srow { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 2px; min-height: 56px; border: 0; border-top: 1px solid var(--border); background: none; cursor: pointer; font: inherit; color: inherit; }
+.srow:first-of-type { border-top: 0; }
+.srow-no { flex: none; width: 30px; font-size: 12px; color: var(--muted); }
+.srow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.srow-main b { font-size: 15px; display: block; }
+.srow .chip { flex: none; }
