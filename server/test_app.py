@@ -87,3 +87,25 @@ def test_recorded_job_reports_missing(tmp_path):
     p = tmp_path / "1.webm"; _tone(str(p))
     r = c.post("/api/v1/jobs/recorded", data={"meta": json.dumps({"rows": ROWS})}, files=[("files", (p.name, p.read_bytes()))])
     assert r.status_code == 422 and r.json()["detail"]["missing"] == ["2", "3"]
+
+
+def test_ai_voice_job_warns_terms_in_listing(tmp_path):
+    """폰이 AI 성우(Microsoft 비공식) mp3 를 올리면 상품 설명 초안에 약관 주의가 들어가야 함"""
+    import json
+    files = []
+    for no in ("1", "2", "3"):
+        p = tmp_path / f"{no}.mp3"; _tone(str(p))
+        files.append(("files", (p.name, p.read_bytes())))
+    r = c.post("/api/v1/jobs/recorded", data={"meta": json.dumps({"rows": ROWS, "provider": "edge-tts", "gap_sec": 1})}, files=files)
+    assert r.status_code == 202, r.text
+    assert "비공식" in r.json()["warning"]
+    jid = r.json()["id"]
+    for _ in range(120):
+        s = c.get(f"/api/v1/jobs/{jid}").json()
+        if s["status"] != "running":
+            break
+        time.sleep(0.25)
+    assert s["status"] == "completed", s
+    txt = c.get(f"/api/v1/jobs/{jid}/files/listing_draft.txt").content.decode("utf-8")
+    assert "edge-tts" in txt and "약관" in txt
+    c.delete(f"/api/v1/jobs/{jid}")

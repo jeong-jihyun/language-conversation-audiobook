@@ -111,7 +111,7 @@ export default function Record({ project, back, notify, onCount }) {
             </li>)
         })}
       </ul>
-      <p className="caption" style={{ textAlign: 'center', marginTop: 14 }}>판매용 MP3에 들어갈 원어민(성우) 음성이에요. 내 발음 연습은 학습 탭에서 하세요.</p>
+      <p className="caption" style={{ textAlign: 'center', marginTop: 14 }}>MP3에 넣을 원어민(성우) 녹음 파일이에요. 내 발음 연습은 학습 탭에서 하세요.</p>
     </section>
   )
 }

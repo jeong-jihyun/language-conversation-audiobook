@@ -37,3 +37,6 @@
 .voice-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .voice-pick .choice-pill { flex-direction: column; min-height: 64px; border-radius: 14px; gap: 2px; justify-content: center; }
 .voice-pick .choice-pill small { font-weight: 500; font-size: 11px; opacity: .85; }
+.voice-pick .choice-pill.wide { grid-column: 1 / -1; }
+.export-seg .choice-pill { white-space: nowrap; padding: 0 6px; }
+.voice-pick .choice-pill { word-break: keep-all; }

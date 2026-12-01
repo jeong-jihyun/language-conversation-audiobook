@@ -3,6 +3,7 @@ import { Icon } from '../icons.jsx'
 import { health, createJob, createRecordedJob, jobStatus, fileUrl } from '../api.js'
 import { listRecs, extOf } from '../recstore.js'
 import Record from './Record.jsx'
+import { VOICES, voiceForSpeaker, ttsUrl } from '../voices.js'
 import './check.css'
 
 const KB = (b) => b > 1e6 ? `${(b / 1e6).toFixed(1)}MB` : `${Math.max(1, Math.round(b / 1e3))}KB`
@@ -29,15 +30,38 @@ function Player({ src, name, playing, onToggle }) {
   )
 }
 
+// AI 성우 음성: 학습 탭에서 고른 성우·톤·속도 그대로 문장마다 받아 옴 (동시에 3개씩)
+const learnPref = () => { try { return JSON.parse(localStorage.getItem('lingobook.learn.v1') || '{}') } catch { return {} } }
+export function aiVoiceOf(project) {
+  const p = learnPref(); const lang = project.lang || 'en'; const list = VOICES[lang] || VOICES.en
+  return { lang, id: p['ai_' + lang] || list[0].id, tone: p.tone || 0, speed: p.speedPct ?? 0, name: (list.find(v => v.id === (p['ai_' + lang] || list[0].id)) || list[0]).name }
+}
+async function fetchAiVoices(project, onStep) {
+  const { lang, id, tone, speed } = aiVoiceOf(project)
+  const speakers = [...new Set(project.sentences.map(r => r.speaker).filter(Boolean))]
+  const rows = project.sentences, out = {}; let done = 0, next = 0
+  const one = async (r) => {
+    const url = ttsUrl(voiceForSpeaker(lang, id, speakers, r.speaker), r.text, { tone, speed })
+    for (let k = 0; k < 2; k++) {   // 한 번 실패하면 한 번 더
+      try { const res = await fetch(url); if (res.ok) { const b = await res.blob(); if (b.size > 500) return b } } catch { /* 다시 */ }
+    }
+    throw new Error(`${r.no}번 문장 AI 음성을 받지 못했어요. 잠시 뒤 다시 해 주세요.`)
+  }
+  const worker = async () => { while (next < rows.length) { const r = rows[next++]; out[r.no] = { blob: await one(r), ext: 'mp3' }; onStep(++done, rows.length) } }
+  await Promise.all([worker(), worker(), worker()])
+  return out
+}
+
 const LABEL = { 'textbook.pdf': '교재 PDF', 'toc.txt': '목차', 'listing_draft.txt': '상품 설명 초안' }
 
-// 5단계: 서버 연결 + 시험 제작(무음). 녹음·간격 설정은 6~7단계, 폰 보관함은 8단계에서 붙임
+// MP3·PDF 만들기: 음성(AI 성우 / 원어민 녹음 파일 / 시험용 무음) → 서버에서 챕터 MP3·교재 PDF·목차·상품 설명 초안
 export default function Build({ project, goCheck, onNew, notify }) {
   const [srv, setSrv] = useState({ state: 'idle', sec: 0 })   // idle | waking | ok | error
   const [job, setJob] = useState(null)                         // { id, status, progress, step, files, error }
   const [err, setErr] = useState('')
   const [playing, setPlaying] = useState(null)   // 재생 중인 MP3 주소
-  const [voice, setVoice] = useState('rec')       // rec: 내 녹음 | silent: 시험용 무음
+  const [voice, setVoice] = useState('ai')        // ai: AI 성우 | rec: 원어민 녹음 파일 | silent: 시험용 무음
+  const [aiGet, setAiGet] = useState(null)        // AI 음성 받는 중 { done, total }
   const [recCount, setRecCount] = useState(0)
   const [recording, setRecording] = useState(false)
   const [upload, setUpload] = useState(false)
@@ -70,7 +94,14 @@ export default function Build({ project, goCheck, onNew, notify }) {
     setErr('')
     try {
       let id
-      if (voice === 'rec') {
+      if (voice === 'ai') {
+        setJob(null); setAiGet({ done: 0, total: project.sentences.length })
+        let recs
+        try { recs = await fetchAiVoices(project, (done, total) => alive.current && setAiGet({ done, total })) } finally { setAiGet(null) }
+        setUpload(true)
+        ;({ id } = await createRecordedJob({ rows: project.sentences, title: project.title, gap_sec: 3, provider: 'edge-tts' }, recs))
+        setUpload(false)
+      } else if (voice === 'rec') {
         const all = await listRecs(project.id)
         const recs = Object.fromEntries(project.sentences.filter(r => all[r.no]).map(r => [r.no, { blob: all[r.no].blob, ext: extOf(all[r.no].type) }]))
         setUpload(true); setJob(null)
@@ -119,6 +150,7 @@ export default function Build({ project, goCheck, onNew, notify }) {
         <div className="card">
           <p className="h2" style={{ fontSize: 15 }}>음성</p>
           <div className="voice-pick">
+            <button className="choice-pill wide" aria-pressed={voice === 'ai'} onClick={() => setVoice('ai')}>AI 성우 (학습 탭과 같은 목소리)<small>{aiVoiceOf(project).name} · 바로 만들 수 있어요</small></button>
             <button className="choice-pill" aria-pressed={voice === 'rec'} onClick={() => setVoice('rec')}>원어민 녹음 파일<small className="num">{recCount}/{total} 준비됨</small></button>
             <button className="choice-pill" aria-pressed={voice === 'silent'} onClick={() => setVoice('silent')}>시험용 무음<small>소리 없음 · 길이만 확인</small></button>
           </div>
@@ -127,15 +159,19 @@ export default function Build({ project, goCheck, onNew, notify }) {
             <button className="btn btn-secondary btn-block" style={{ marginTop: 10 }} onClick={() => setRecording(true)}>
               {recReady ? '녹음 파일 확인·고치기' : recCount ? `녹음 파일 더 넣기 (${total - recCount}개 남음)` : '원어민 녹음 파일 넣기'}</button>
           </>}
+          {voice === 'ai' && <p className="caption warn-line" style={{ marginBottom: 0 }}>개인 학습용으로만 쓰세요. Microsoft 음성을 비공식으로 연결한 것이라 판매·재배포하면 약관 위험이 있어요. 성우·톤·속도는 학습 탭 설정을 따라요.</p>}
           {voice === 'silent' && <p className="caption warn-line" style={{ marginBottom: 0 }}>시험용 무음은 소리가 전혀 없어요(판매용 아님). 파일 길이·순서 확인용이에요.</p>}
         </div>
         <button className="btn btn-primary btn-block" style={{ marginTop: 4 }} onClick={start}
-          disabled={srv.state !== 'ok' || running || upload || (voice === 'rec' && !recReady)}>
-          {upload ? <><span className="spinner" aria-hidden="true" /> 녹음 올리는 중…</> : running ? <><span className="spinner" aria-hidden="true" /> 만드는 중…</>
+          disabled={srv.state !== 'ok' || running || upload || !!aiGet || (voice === 'rec' && !recReady)}>
+          {aiGet ? <><span className="spinner" aria-hidden="true" /> AI 음성 받는 중 {aiGet.done}/{aiGet.total}</>
+            : upload ? <><span className="spinner" aria-hidden="true" /> {voice === 'ai' ? 'AI 음성 올리는 중…' : '녹음 올리는 중…'}</> : running ? <><span className="spinner" aria-hidden="true" /> 만드는 중…</>
+            : voice === 'ai' ? 'AI 성우 음성으로 MP3·PDF 만들기'
             : voice === 'rec' ? (recReady ? '녹음 파일로 MP3·PDF 만들기' : `녹음 파일이 ${total - recCount}개 모자라요`) : '시험 제작 시작 (무음)'}
         </button>
       </>)}
 
+      {aiGet && <div className="progress" style={{ marginTop: 8 }} role="progressbar" aria-valuenow={aiGet.done} aria-valuemin="0" aria-valuemax={aiGet.total}><span style={{ width: `${aiGet.done / aiGet.total * 100}%` }} /></div>}
       {err && <p className="form-err" role="alert" style={{ marginTop: 10 }}>{err}</p>}
 
       {job && (
@@ -161,7 +197,7 @@ export default function Build({ project, goCheck, onNew, notify }) {
                 </li>))}
             </ul>
             {job.files.some(f => f.name.endsWith('.mp3')) && voice === 'silent' && <p className="caption" style={{ marginTop: 8 }}>시험용 무음이라 ▶를 눌러도 소리 없이 시간만 흘러가요.</p>}
-            <p className="caption" style={{ marginTop: 8 }}>서버의 파일은 30분 뒤 자동으로 지워져요. 폰 보관함 저장은 8단계에서 붙여요.</p>
+            <p className="caption" style={{ marginTop: 8 }}>'받기'를 누르면 폰에 저장돼요. 서버의 파일은 30분 뒤 자동으로 지워져요.</p>
           </>}
         </div>
       )}

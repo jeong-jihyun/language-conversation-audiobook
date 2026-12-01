@@ -89,7 +89,7 @@ export default function Home({ projects, onNew, onOpen, onDelete }) {
 
       <div className="banner" role="note" style={{ marginTop: 16 }}>
         <span style={{ color: 'var(--warning)', flex: 'none' }}><Icon name="warn" size={20} /></span>
-        <span><b>AI 문장·폰 음성은 틀릴 수 있어요.</b> 번역·발음은 자동으로 확인되지 않아요. MP3·PDF로 내보내 판매할 때는 음성 이용 조건을 꼭 확인하세요.</span>
+        <span><b>AI 문장·AI 성우 음성은 틀릴 수 있어요.</b> 번역·발음은 자동으로 확인되지 않아요. AI 성우로 만든 MP3는 개인 학습용으로만 쓰세요(판매하면 약관 위험).</span>
       </div>
       <p className="caption" style={{ textAlign: 'center', marginTop: 12 }}>프로젝트는 이 폰의 브라우저에만 저장돼요 (로그인 없음)</p>
 

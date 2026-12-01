@@ -92,7 +92,7 @@ function AiSheet({ project, hasRows, onDone, onClose }) {
             <button type="button" className="choice-pill" aria-pressed={mode === 'replace'} onClick={() => setMode('replace')} disabled={busy}>새로 바꾸기</button>
           </div></div>}
 
-        <p className="caption warn-line">AI 문장은 번역·발음이 틀릴 수 있어요. 판매 전 꼭 사람이 확인해 주세요.</p>
+        <p className="caption warn-line">AI 문장은 번역·발음이 틀릴 수 있어요. 연습 전에 뜻을 한 번 확인하고, 파일로 나눠 줄 때는 꼭 사람이 확인해 주세요.</p>
         {err && <p className="form-err" role="alert">{err}</p>}
         <button className="btn btn-primary btn-block" onClick={run} disabled={busy} aria-busy={busy}>
           {busy ? <><span className="spinner" aria-hidden="true" /> 대화문 만드는 중… (10~30초)</> : <>스크립트 생성 <Icon name="chevron" size={18} /></>}

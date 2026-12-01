@@ -93,7 +93,7 @@ def check(body: CheckIn):
     return {"count": len(rows), "problems": problems_of(rows, cfg)}
 
 
-def run_job(jid, rows, title, provider_name, gap, folder=None):
+def run_job(jid, rows, title, provider_name, gap, folder=None, label=None):
     j = JOBS[jid]
     try:
         cfg = load_cfg()
@@ -114,7 +114,7 @@ def run_job(jid, rows, title, provider_name, gap, folder=None):
         with open(os.path.join(out, "toc.txt"), "w", encoding="utf-8") as f:
             f.write(audio.toc_text(info))
         with open(os.path.join(out, "listing_draft.txt"), "w", encoding="utf-8") as f:
-            f.write(listing.draft(title, info, provider_name))
+            f.write(listing.draft(title, info, label or provider_name))
         chapters = [{"name": n, "file": os.path.basename(x["mp3"]), "seconds": x["seconds"], "starts": x["starts"],
                      "nos": [r["no"] for r in rs]} for n, rs, x in info]
         files = [{"name": fn, "bytes": os.path.getsize(os.path.join(out, fn))} for fn in sorted(os.listdir(out))]
@@ -196,8 +196,10 @@ async def create_recorded_job(meta: str = Form(...), files: list[UploadFile] = F
             JOBS.pop(jid, None)
         shutil.rmtree(j["dir"], ignore_errors=True)
         raise
-    threading.Thread(target=run_job, args=(jid, rows, body.title, "folder", body.gap_sec, rec), daemon=True).start()
-    return {"id": jid, "warning": WARN["folder"]}
+    # 폰이 AI 성우(Microsoft 신경망·비공식) 음성을 받아 올린 경우: 상품 설명 초안에 약관 주의를 남김
+    label = "edge-tts" if body.provider == "edge-tts" else "folder"
+    threading.Thread(target=run_job, args=(jid, rows, body.title, "folder", body.gap_sec, rec, label), daemon=True).start()
+    return {"id": jid, "warning": WARN[label]}
 
 
 def get_job(jid):

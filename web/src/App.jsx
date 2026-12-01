@@ -23,27 +23,6 @@ const TABS = [
   { id: 'EXPORT', label: '내보내기', icon: 'box' },
 ]
 
-/* 아직 안 만든 탭: 어느 단계에서 채워지는지 정직하게 표시 */
-const PLANNED = {}
-function Planned({ id, project, onNew }) {
-  const [title, step, desc] = PLANNED[id]
-  const tab = TABS.find(t => t.id === id)
-  return (
-    <section className="screen" aria-labelledby={`${id}-title`}>
-      <h1 id={`${id}-title`} className="h1">{title}</h1>
-      {project
-        ? <p className="caption ellipsis">작업 중: <b style={{ color: 'var(--ink)' }}>{project.title}</b></p>
-        : <p className="caption">먼저 홈에서 새 오디오북을 만들어 주세요</p>}
-      <div className="card empty">
-        <div className="empty-icon" style={{ color: 'var(--brand)' }}><Icon name={tab.icon} size={30} /></div>
-        <span className="chip chip-brand">{step}에서 만들어요</span>
-        <p className="muted" style={{ margin: '10px 0 0' }}>{desc}</p>
-        {!project && <button className="btn btn-secondary btn-block" style={{ marginTop: 14 }} onClick={onNew}>새 오디오북 만들기</button>}
-      </div>
-    </section>
-  )
-}
-
 export default function App() {
   const [tab, setTab] = useState('HOME')
   const [view, setView] = useState(null)          // 'guide' | 'new' | null
@@ -85,6 +64,9 @@ export default function App() {
     }
   }
 
+  // 백업 불러온 뒤 화면 목록 새로 읽기
+  const restored = () => { const ps = loadProjects(); setProjects(ps); if (!find(ps, currentId)) setCurrentId(ps[0]?.id ?? null) }
+
   let body
   if (view === 'guide') body = <Guide back={() => setView(null)} />
   else if (view === 'new') body = <NewProject onCancel={() => setView(null)} onCreate={create} />
@@ -94,9 +76,8 @@ export default function App() {
   else if (tab === 'LEARN') body = <Learn project={current} onNew={() => { setTab('HOME'); setView('new') }} onSample={loadSample} goSheet={() => go('SHEET')} start={learnStart} />
   else if (tab === 'STATS') body = <Stats project={current} onNew={() => { setTab('HOME'); setView('new') }} onSample={loadSample}
     goLearn={(st) => { setLearnStart({ ...st, n: Date.now() }); go('LEARN') }} />
-  else if (tab === 'EXPORT') body = <Export project={current} notify={notify} onResult={setCheck} onFix={(i) => { setFocusIdx(i); go('SHEET') }}
+  else if (tab === 'EXPORT') body = <Export project={current} notify={notify} onRestored={restored} onResult={setCheck} onFix={(i) => { setFocusIdx(i); go('SHEET') }}
     goSheet={() => go('SHEET')} onNew={() => { setTab('HOME'); setView('new') }} onSample={loadSample} />
-  else body = <Planned id={tab} project={current} onNew={() => { setTab('HOME'); setView('new') }} />
 
   return (
     <div className="app">
