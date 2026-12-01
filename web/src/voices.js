@@ -38,6 +38,7 @@ export function voiceForSpeaker(lang, chosenId, speakers, speaker) {
   const other = list.filter(v => v.gender !== main.gender)
   return other[(k - 1) % Math.max(1, other.length)] || main
 }
-export const RATE_PCT = { 0.75: -25, 1: 0, 1.25: 25 }
-export const ttsUrl = (voice, text, { tone = 0, speed = 1 } = {}) =>
-  `/api/tts?v=${encodeURIComponent(voice.id)}&t=${encodeURIComponent(text)}&p=${tone}&r=${RATE_PCT[speed] ?? 0}`
+// tone: 톤 보정(-10~+10), speed: 속도 보정(%, -30~+20) — 명상 앱 관리자 화면과 같은 범위
+export const ttsUrl = (voice, text, { tone = 0, speed = 0 } = {}) =>
+  `/api/tts?v=${encodeURIComponent(voice.id)}&t=${encodeURIComponent(text)}&p=${tone}&r=${speed}`
+export const SAMPLE_TEXT = { en: 'Hi! Nice to meet you. How was your day?', ja: 'こんにちは。お会いできてうれしいです。', zh: '你好！很高兴认识你。', es: '¡Hola! Encantado de conocerte.', fr: 'Bonjour ! Ravi de vous rencontrer.' }

@@ -6,6 +6,7 @@ import { findVoice } from '../src/voices.js'
 
 export const config = { maxDuration: 30 }
 const MAX_CHARS = 200
+const BASE_RATE = -10   // 명상 앱처럼 모든 목소리를 조금 느리게 → 부드럽게 들림
 const num = (v, d, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : d }
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -15,8 +16,8 @@ export default async function handler(req, res) {
   const text = String(req.query.t || '').trim()
   if (!v) return res.status(400).json({ message: '모르는 성우예요.' })
   if (!text || text.length > MAX_CHARS) return res.status(400).json({ message: `문장은 1~${MAX_CHARS}자여야 해요.` })
-  const pitch = v.pitch + num(req.query.p, 0, -20, 20)
-  const rate = v.rate + num(req.query.r, 0, -40, 40)
+  const pitch = v.pitch + num(req.query.p, 0, -10, 10)
+  const rate = BASE_RATE + v.rate + num(req.query.r, 0, -30, 20)
   const t0 = Date.now()
   const tts = new MsEdgeTTS()
   try {
