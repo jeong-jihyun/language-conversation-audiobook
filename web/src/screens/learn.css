@@ -36,3 +36,13 @@
 .voice-card { align-items: center; }
 .slider-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px; }
 .slider-ends { display: flex; justify-content: space-between; margin-top: -4px; }
+.score-btn { margin-top: 10px; background: #FFF4E5; color: #8A4B00; border: 1px solid #F3D7B0; }
+.score-btn.on { background: #FBE7E6; color: var(--danger); border-color: #F3CFCC; }
+.score-btn .best { font-size: 12px; font-weight: 600; opacity: .8; margin-left: 6px; }
+.interim { flex-basis: 100%; font-weight: 500; color: var(--ink); }
+.score-box { margin-top: 12px; padding: 14px; border-radius: 14px; background: var(--canvas); border: 1px solid var(--border); }
+.score-num { font-size: 32px; font-weight: 800; color: var(--brand-dark); }
+.score-num small { font-size: 14px; margin-left: 2px; }
+.score-words { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 8px 0; font-size: 16px; font-weight: 600; }
+.w-ok { color: var(--success); }
+.w-miss { color: var(--danger); text-decoration: underline wavy rgba(194,65,59,.5); text-underline-offset: 3px; }

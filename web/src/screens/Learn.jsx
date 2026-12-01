@@ -5,6 +5,8 @@ import { canSpeak, loadVoices, voicesFor, speak, stopSpeak, estimateSec } from '
 import { useRecorder } from '../useRecorder.js'
 import { putRec, getRec } from '../recstore.js'
 import { VOICES, voiceForSpeaker, ttsUrl, SAMPLE_TEXT } from '../voices.js'
+import { useListen, canListen } from '../useListen.js'
+import { bestOf, scoreLabel, saveScore, loadScores } from '../score.js'
 import './learn.css'
 
 const PREF = 'lingobook.learn.v1'
@@ -27,6 +29,9 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
   const [setOpen, setSetOpen] = useState(false)
   const [aiFail, setAiFail] = useState(false)   // AI 성우가 안 돼서 폰 음성으로 바꿨는지
   const rec = useRecorder()
+  const ear = useListen()
+  const [result, setResult] = useState(null)   // 발음 점수 결과 { score, words, heard }
+  const [best, setBest] = useState(null)
   const audio = useRef(null)
   const cancelled = useRef(false)
   const lastDur = useRef(0)
@@ -50,12 +55,13 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
   useEffect(() => { setI(0) }, [chap, project?.id])
   // 문장이 바뀌면 진행 중이던 재생·녹음을 멈추고 내 녹음을 불러옴
   useEffect(() => {
-    stopAll(); setPhase('idle'); setMine(null)
+    stopAll(); setPhase('idle'); setMine(null); setResult(null)
+    if (project && row) setBest(loadScores()[project.id]?.[row.no]?.best ?? null)
     if (project && row) getRec(meKey(project.id), row.no).then(r => setMine(r?.blob || null)).catch(() => {})
   }, [project?.id, row?.no])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => stopAll(), [])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  function stopAll() { cancelled.current = true; stopSpeak(); audio.current?.pause(); rec.stop() }
+  function stopAll() { cancelled.current = true; stopSpeak(); audio.current?.pause(); rec.stop(); ear.stop() }
   const [sampling, setSampling] = useState(null)
   const sample = (v) => {
     stopAll()
@@ -122,9 +128,20 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
   const both = async () => { stopAll(); cancelled.current = false; setPhase('native'); await playNative(); if (cancelled.current) return; await new Promise(r => setTimeout(r, 300)); setPhase('mine'); await playMine(); if (!cancelled.current) setPhase('compare') }
   const onlyMine = async () => { stopAll(); cancelled.current = false; setPhase('mine'); await playMine(); if (!cancelled.current) setPhase('compare') }
 
+  // 발음 점수: 받아쓰기 → 원래 문장과 비교 → 최고 점수 저장
+  const scoreIt = async () => {
+    if (ear.state === 'listening') return ear.stop()
+    stopAll(); cancelled.current = false; setResult(null); setPhase('score')
+    const cands = await ear.listen(lang)
+    setPhase('idle')
+    if (!cands) return
+    const r = bestOf(row.text, cands, lang)
+    setResult(r)
+    setBest(saveScore(project.id, row.no, r.score).best)
+  }
   const idx = list.indexOf(row)
   const go = (d) => setI(Math.max(0, Math.min(list.length - 1, idx + d)))
-  const busy = phase === 'native' || phase === 'follow' || phase === 'mine'
+  const busy = phase === 'native' || phase === 'follow' || phase === 'mine' || phase === 'score'
   const recMax = (lastDur.current || estimateSec(row.text) / Math.min(rate, 1)) + 1.5
 
   return (
@@ -197,6 +214,7 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
             <span className="count-bar"><span style={{ width: `${Math.min(100, rec.sec / recMax * 100)}%` }} /></span>
           </>}
           {phase === 'mine' && <><span className="wave mine" aria-hidden="true"><i /><i /><i /><i /></span> 내 녹음 듣는 중…</>}
+          {phase === 'score' && <><span className="rec-dot" aria-hidden="true" /> 듣고 있어요 · 문장을 말해 보세요{ear.interim && <span className="interim">“{ear.interim}”</span>}</>}
           {phase === 'compare' && <>비교해 들어 보세요 · 다시 하려면 '따라 말하기'</>}
           {phase === 'idle' && <>{mine ? '지난 녹음이 있어요 · 비교해 들어 보세요' : "'따라 말하기'를 누르면 듣고 → 바로 녹음돼요"}</>}
         </div>
@@ -209,7 +227,21 @@ export default function Learn({ project, onNew, onSample, goSheet }) {
           <button className="tool" onClick={onlyMine} disabled={busy || !mine}><span className="tri dark" aria-hidden="true" />내 녹음</button>
           <button className="tool" onClick={both} disabled={busy || !mine}>⇄ 번갈아</button>
         </div>
-        {rec.err && <p className="form-err" role="alert" style={{ marginTop: 10 }}>{rec.err}</p>}
+        <button className={`btn btn-block score-btn ${phase === 'score' ? 'on' : ''}`} onClick={scoreIt} disabled={busy && phase !== 'score'}>
+          {phase === 'score' ? '■ 말하기 끝' : <>🎯 발음 점수{best != null && <span className="best num">최고 {best}점</span>}</>}
+        </button>
+        {!canListen() && <p className="caption" style={{ margin: '6px 0 0' }}>이 브라우저는 받아쓰기를 지원하지 않아 점수를 낼 수 없어요 (안드로이드 크롬 권장)</p>}
+        {result && (
+          <div className="score-box" role="status">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <span className="score-num num">{result.score}<small>점</small></span>
+              <span className={`chip ${result.score >= 70 ? 'chip-ok' : result.score >= 50 ? 'chip-warn' : 'chip-err'}`}>{scoreLabel(result.score)}</span>
+            </div>
+            <p className="score-words" lang={lang}>{result.words.map((x, k) => <span key={k} className={x.ok ? 'w-ok' : 'w-miss'}>{x.w}</span>)}</p>
+            <p className="caption" style={{ margin: 0 }}>폰이 알아들은 말: “{result.heard}”</p>
+          </div>
+        )}
+        {(rec.err || ear.err) && <p className="form-err" role="alert" style={{ marginTop: 10 }}>{rec.err || ear.err}</p>}
       </div>
 
       <div className="row" style={{ gap: 10, marginTop: 4 }}>
