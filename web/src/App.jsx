@@ -3,7 +3,6 @@ import { Icon } from './icons.jsx'
 import { loadProjects, saveProjects, newProject, find } from './store.js'
 import Home from './screens/Home.jsx'
 import NewProject from './screens/NewProject.jsx'
-import Guide from './screens/Guide.jsx'
 import Sheet from './screens/Sheet.jsx'
 import Check from './screens/Check.jsx'
 import { SAMPLE_ROWS } from './sample.js'
@@ -25,7 +24,7 @@ const TABS = [
 
 export default function App() {
   const [tab, setTab] = useState('HOME')
-  const [view, setView] = useState(null)          // 'guide' | 'new' | null
+  const [view, setView] = useState(null)          // 'new' | null
   const [projects, setProjects] = useState(loadProjects)
   const [currentId, setCurrentId] = useState(() => loadProjects()[0]?.id ?? null)
   const [toast, setToast] = useState('')
@@ -68,8 +67,7 @@ export default function App() {
   const restored = () => { const ps = loadProjects(); setProjects(ps); if (!find(ps, currentId)) setCurrentId(ps[0]?.id ?? null) }
 
   let body
-  if (view === 'guide') body = <Guide back={() => setView(null)} />
-  else if (view === 'new') body = <NewProject onCancel={() => setView(null)} onCreate={create} />
+  if (view === 'new') body = <NewProject onCancel={() => setView(null)} onCreate={create} />
   else if (tab === 'HOME') body = <Home projects={projects} onNew={() => setView('new')} onOpen={open} onDelete={remove} />
   else if (tab === 'SHEET') body = <Sheet project={current} onChange={setSentences} notify={notify} onNew={() => { setTab('HOME'); setView('new') }}
     focusIdx={focusIdx} onFocused={() => setFocusIdx(null)} onSample={loadSample} />
@@ -84,10 +82,6 @@ export default function App() {
       {view !== 'new' && (
         <header className="topbar">
           <div className="brand"><img src="/logo.svg" alt="" /><span className="brand-name">LINGOBOOK<br />STUDIO</span></div>
-          <div style={{ display: 'flex' }}>
-            <button className="icon-btn" aria-label="디자인 가이드" onClick={() => setView('guide')}><Icon name="palette" /></button>
-            <button className="icon-btn" aria-label="알림"><Icon name="bell" /></button>
-          </div>
         </header>
       )}
 
